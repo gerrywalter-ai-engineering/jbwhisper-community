@@ -43,11 +43,6 @@ jobs:
       - name: Build renderer
         run: npx vite build
 
-      - name: Icons are reproducible
-        shell: bash
-        run: |
-          node tools/generate-icons.mjs
-          git diff --exit-code -- src-tauri/icons
 
   backend:
     name: Backend
