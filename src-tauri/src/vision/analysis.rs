@@ -308,10 +308,19 @@ pub fn shared_images_request(
         .map(|image| image.label)
         .collect::<Vec<_>>()
         .join(" + ");
-    let width = images.iter().map(|image| image.image.info.width).max().unwrap_or(0);
-    let height = images.iter().map(|image| image.image.info.height).max().unwrap_or(0);
+    let width = images
+        .iter()
+        .map(|image| image.image.info.width)
+        .max()
+        .unwrap_or(0);
+    let height = images
+        .iter()
+        .map(|image| image.image.info.height)
+        .max()
+        .unwrap_or(0);
     let bytes = images.iter().map(|image| image.image.info.bytes).sum();
-    let provenance = crate::privacy::Provenance::default().with_image(&displays, width, height, bytes);
+    let provenance =
+        crate::privacy::Provenance::default().with_image(&displays, width, height, bytes);
 
     let mut request = crate::llm::ChatRequest::new(
         ModelRole::Vision,
@@ -536,16 +545,30 @@ mod tests {
 
         let content = request.multimodal_user_content.as_ref().expect("content");
         let parts = content.as_array().expect("parts");
-        assert_eq!(parts.len(), 5, "instruction, then caption + image per screen");
+        assert_eq!(
+            parts.len(),
+            5,
+            "instruction, then caption + image per screen"
+        );
         assert_eq!(parts[0]["text"], "Read both screens.");
-        assert_eq!(parts[1]["text"], "screen 01 (DISPLAY1 1920x1080, left, primary):");
+        assert_eq!(
+            parts[1]["text"],
+            "screen 01 (DISPLAY1 1920x1080, left, primary):"
+        );
         assert_eq!(parts[2]["type"], "image_url");
         assert_eq!(parts[2]["image_url"]["detail"], "high");
         assert_eq!(parts[3]["text"], "screen 02 (DISPLAY2 2560x1440, right):");
         assert_eq!(parts[4]["type"], "image_url");
         assert_eq!(request.role, ModelRole::Vision);
-        assert_eq!(request.max_output_tokens, Some(1_800), "room for a second screen");
-        assert!(request.schema.is_some(), "the same structured reading comes back");
+        assert_eq!(
+            request.max_output_tokens,
+            Some(1_800),
+            "room for a second screen"
+        );
+        assert!(
+            request.schema.is_some(),
+            "the same structured reading comes back"
+        );
     }
 
     #[test]

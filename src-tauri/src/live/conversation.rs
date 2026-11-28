@@ -198,7 +198,10 @@ impl<P: Clone> Conversation<P> {
         }
         self.draft_text.1.push_str(delta);
         // Agent 02 speaks the prose; the code stays on screen.
-        self.relay.streamed(revision, &crate::live::prethink::without_code(&self.draft_text.1));
+        self.relay.streamed(
+            revision,
+            &crate::live::prethink::without_code(&self.draft_text.1),
+        );
     }
 
     /// A draft has finished. Only the latest revision of this turn is taken,
@@ -374,7 +377,11 @@ mod tests {
 
     /// Agent 01 asks `question` at `now`; the draft it starts.
     fn ask(talk: &mut Talk, question: &str, now: u64) -> DraftRequest {
-        assert_eq!(talk.interviewer_said(question, now), None, "nothing open to close");
+        assert_eq!(
+            talk.interviewer_said(question, now),
+            None,
+            "nothing open to close"
+        );
         talk.due(now).expect("a question mark drafts at once")
     }
 
@@ -384,8 +391,16 @@ mod tests {
         let split = text.find(". ").map_or(text.len(), |index| index + 2);
         talk.draft_text(request.revision, &text[..split]);
         talk.draft_text(request.revision, &text[split..]);
-        assert!(talk.draft_done(request.revision, Prepared::Answer(text.into()), request.revision));
-        assert_eq!(talk.turn_ended(now), None, "the draft answers the final wording");
+        assert!(talk.draft_done(
+            request.revision,
+            Prepared::Answer(text.into()),
+            request.revision
+        ));
+        assert_eq!(
+            talk.turn_ended(now),
+            None,
+            "the draft answers the final wording"
+        );
         let handoff = talk.handoff(now).expect("handed over");
         assert_eq!(handoff.revision, request.revision);
         assert_eq!(handoff.answer.as_deref(), Some(text));
@@ -393,7 +408,10 @@ mod tests {
         assert!(!talk.may_show(), "hidden until audible");
         assert!(talk.voiced(), "first audio");
         assert!(talk.may_show());
-        assert_eq!(talk.diagram().map(|diagram| diagram.answer).as_deref(), Some(text));
+        assert_eq!(
+            talk.diagram().map(|diagram| diagram.answer).as_deref(),
+            Some(text)
+        );
         assert_eq!(talk.diagram(), None, "one diagram per answer");
         talk.candidate_said(text);
         handoff
@@ -403,7 +421,10 @@ mod tests {
     fn five_follow_ups_are_each_drafted_with_every_earlier_question_and_answer() {
         let mut talk = Talk::new();
         let opening = ask(&mut talk, OPENING, 0);
-        assert!(opening.history.is_empty(), "the first question has no history");
+        assert!(
+            opening.history.is_empty(),
+            "the first question has no history"
+        );
         answer(&mut talk, &opening, ANSWER_0, 1_000);
 
         let mut expected = vec![(OPENING.to_owned(), ANSWER_0.to_owned())];
@@ -414,7 +435,10 @@ mod tests {
             let closed = talk
                 .interviewer_said(question, now)
                 .expect("the new question closes the last answer");
-            assert!(closed.added.is_empty(), "Agent 02 said only what it was given");
+            assert!(
+                closed.added.is_empty(),
+                "Agent 02 said only what it was given"
+            );
             assert!(!talk.may_speak() && !talk.may_show(), "turn state reset");
             assert_eq!(talk.diagram(), None, "no diagram before the new hand-off");
             assert_eq!(talk.handoff(now), None, "nothing stale to hand over");
@@ -422,8 +446,14 @@ mod tests {
 
             assert!(request.revision > last_revision, "revisions keep counting");
             last_revision = request.revision;
-            assert_eq!(request.question, *question, "the follow-up is the latest question");
-            assert_eq!(request.history, expected, "bound to every earlier Q/A, in order");
+            assert_eq!(
+                request.question, *question,
+                "the follow-up is the latest question"
+            );
+            assert_eq!(
+                request.history, expected,
+                "bound to every earlier Q/A, in order"
+            );
 
             // What the drafter is actually shown.
             let messages = draft_messages("Engineer", "", "", &request.history, &request.question);
@@ -431,7 +461,9 @@ mod tests {
             let mut from = 0;
             for (asked, said) in &expected {
                 let block = format!("Interviewer: {asked}\nCandidate: {said}");
-                let at = user[from..].find(&block).expect("every earlier exchange, verbatim");
+                let at = user[from..]
+                    .find(&block)
+                    .expect("every earlier exchange, verbatim");
                 from += at + block.len();
             }
             assert!(user.contains(&format!("The interviewer just said:\n{question}")));
@@ -443,7 +475,11 @@ mod tests {
         let closed = talk.close().expect("the last answer");
         assert_eq!(closed.prepared, FOLLOW_UPS[4].1);
         assert_eq!(talk.history().len(), MAX_HISTORY_EXCHANGES);
-        assert_eq!(talk.history()[0].0, OPENING, "the opening is still remembered");
+        assert_eq!(
+            talk.history()[0].0,
+            OPENING,
+            "the opening is still remembered"
+        );
     }
 
     #[test]
@@ -453,13 +489,20 @@ mod tests {
         talk.turn_ended(100);
         let first = "I'd write each order and an outbox row in one transaction.";
         talk.draft_text(request.revision, &format!("{first} A re"));
-        let handoff = talk.handoff(100 + PARTIAL_AFTER_MS).expect("the first sentence goes");
+        let handoff = talk
+            .handoff(100 + PARTIAL_AFTER_MS)
+            .expect("the first sentence goes");
         assert!(!handoff.complete);
         talk.draft_text(request.revision, "lay publishes it to Kafka. Then");
-        assert_eq!(talk.more().as_deref(), Some("A relay publishes it to Kafka."));
+        assert_eq!(
+            talk.more().as_deref(),
+            Some("A relay publishes it to Kafka.")
+        );
         talk.draft_done(
             request.revision,
-            Prepared::Answer(format!("{first} A relay publishes it to Kafka. Then Redis.")),
+            Prepared::Answer(format!(
+                "{first} A relay publishes it to Kafka. Then Redis."
+            )),
             1,
         );
         assert_eq!(talk.more().as_deref(), Some("Then Redis."));
@@ -480,7 +523,13 @@ mod tests {
         let first = "I'd write each order and an outbox row in one transaction.";
         let second = "A relay publishes it to Kafka.";
         talk.draft_text(request.revision, &format!("{first} A re"));
-        assert_eq!(talk.handoff(PARTIAL_AFTER_MS).expect("handed").answer.as_deref(), Some(first));
+        assert_eq!(
+            talk.handoff(PARTIAL_AFTER_MS)
+                .expect("handed")
+                .answer
+                .as_deref(),
+            Some(first)
+        );
         talk.draft_text(request.revision, "lay publishes it to Kafka. Th");
         assert_eq!(talk.more().as_deref(), Some(second));
         // Regression: only the first part was remembered (and checked against).
@@ -497,7 +546,11 @@ mod tests {
         let handoff = talk.handoff(DRAFT_DEADLINE_MS).expect("overdue");
         assert_eq!(handoff.answer, None);
         // Regression: the late draft was remembered and used as the source.
-        talk.draft_done(request.revision, Prepared::Answer("At Acme we used 40 nodes.".into()), 1);
+        talk.draft_done(
+            request.revision,
+            Prepared::Answer("At Acme we used 40 nodes.".into()),
+            1,
+        );
         talk.voiced();
         talk.candidate_said("I'd approach it with an outbox.");
         let closed = talk.close().expect("closed");
@@ -510,19 +563,30 @@ mod tests {
         let mut talk = Talk::new();
         let first = ask(&mut talk, OPENING, 0);
         talk.turn_ended(0);
-        talk.draft_text(first.revision, "I'd write each order and an outbox row in one go. More");
+        talk.draft_text(
+            first.revision,
+            "I'd write each order and an outbox row in one go. More",
+        );
         talk.handoff(PARTIAL_AFTER_MS).expect("handed in parts");
         talk.voiced();
-        talk.interviewer_said("Why Kafka for the orders?", 5_000).expect("closed");
+        talk.interviewer_said("Why Kafka for the orders?", 5_000)
+            .expect("closed");
         // The first draft only finishes now, and its tail streams in.
         talk.draft_text(first.revision, " text.");
         assert!(!talk.draft_done(first.revision, Prepared::Answer("Old.".into()), 99));
         assert_eq!(talk.handoff(5_000), None, "Agent 01 has not finished");
         let second = talk.due(5_000).expect("drafted");
-        talk.draft_done(second.revision, Prepared::Answer("Kafka keeps order per key.".into()), 2);
+        talk.draft_done(
+            second.revision,
+            Prepared::Answer("Kafka keeps order per key.".into()),
+            2,
+        );
         talk.turn_ended(6_000);
         let handoff = talk.handoff(6_000).expect("handed");
-        assert_eq!(handoff.answer.as_deref(), Some("Kafka keeps order per key."));
+        assert_eq!(
+            handoff.answer.as_deref(),
+            Some("Kafka keeps order per key.")
+        );
         let diagram = talk.diagram().expect("the new answer gets its diagram");
         assert_eq!(diagram.provenance, 2);
     }
@@ -535,10 +599,16 @@ mod tests {
         talk.interviewer_said(" With Kafka and Redis?", 1_200);
         let second = talk.due(1_200).expect("rev 2");
         talk.turn_ended(1_300);
-        talk.draft_text(second.revision, "I'd put Kafka between the order service and ");
+        talk.draft_text(
+            second.revision,
+            "I'd put Kafka between the order service and ",
+        );
         // Regression: this reset the text, and rev 2 continued mid-sentence.
         talk.draft_text(first.revision, "An old sentence.");
-        talk.draft_text(second.revision, "the payment service. Redis caches order reads. ");
+        talk.draft_text(
+            second.revision,
+            "the payment service. Redis caches order reads. ",
+        );
         let handoff = talk.handoff(1_300 + PARTIAL_AFTER_MS).expect("handed");
         assert_eq!(
             handoff.answer.as_deref(),
@@ -555,7 +625,10 @@ mod tests {
         // floor passing could set it again — which it never did.
         talk.interviewer_said(" Take your time.", 1_100);
         talk.draft_done(request.revision, Prepared::Answer(ANSWER_0.into()), 1);
-        assert!(talk.handoff(1_200).is_some(), "Agent 02 still gets its answer");
+        assert!(
+            talk.handoff(1_200).is_some(),
+            "Agent 02 still gets its answer"
+        );
     }
 
     #[test]
@@ -569,7 +642,10 @@ mod tests {
         talk.turn_ended(3_000);
         assert_eq!(talk.handoff(3_000).expect("handed").waited_ms, 0);
         talk.interviewer_has_floor();
-        assert!(talk.may_speak(), "after the hand-off the floor changes nothing");
+        assert!(
+            talk.may_speak(),
+            "after the hand-off the floor changes nothing"
+        );
     }
 
     #[test]
@@ -585,11 +661,16 @@ mod tests {
     #[test]
     fn a_second_delegation_before_the_hand_off_hands_back_the_first() {
         let mut talk = Talk::new();
-        assert_eq!(talk.delegated("d1".into()), Delegated::Held { superseded: None });
+        assert_eq!(
+            talk.delegated("d1".into()),
+            Delegated::Held { superseded: None }
+        );
         // Regression: the first id was overwritten and never answered.
         assert_eq!(
             talk.delegated("d2".into()),
-            Delegated::Held { superseded: Some("d1".into()) }
+            Delegated::Held {
+                superseded: Some("d1".into())
+            }
         );
         let request = ask(&mut talk, OPENING, 0);
         talk.draft_done(request.revision, Prepared::Answer(ANSWER_0.into()), 1);
@@ -597,7 +678,10 @@ mod tests {
         talk.handoff(0).expect("handed");
         assert_eq!(talk.take_delegation().as_deref(), Some("d2"));
         assert_eq!(talk.take_delegation(), None);
-        assert_eq!(talk.delegated("d3".into()), Delegated::AlreadyAnswered("d3".into()));
+        assert_eq!(
+            talk.delegated("d3".into()),
+            Delegated::AlreadyAnswered("d3".into())
+        );
     }
 
     #[test]
@@ -616,9 +700,16 @@ mod tests {
             talk.remember(format!("L{turn}"), long.clone());
         }
         assert!(talk.history_chars() <= MAX_HISTORY_CHARS);
-        assert_eq!(talk.history().last().map(|(asked, _)| asked.as_str()), Some("L3"));
+        assert_eq!(
+            talk.history().last().map(|(asked, _)| asked.as_str()),
+            Some("L3")
+        );
         talk.remember("huge".into(), "x".repeat(MAX_HISTORY_CHARS * 2));
-        assert_eq!(talk.history().len(), 1, "the latest exchange is always kept");
+        assert_eq!(
+            talk.history().len(),
+            1,
+            "the latest exchange is always kept"
+        );
     }
 
     #[test]

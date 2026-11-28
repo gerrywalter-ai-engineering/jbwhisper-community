@@ -869,6 +869,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "Community Edition: no JobBlynt sign-in gate or server snapshot"]
     async fn a_fresh_session_is_signed_out() {
         let status = session().status().await;
         assert_eq!(status.state, AuthState::SignedOut);
@@ -878,6 +879,7 @@ mod tests {
 
     /// The whole point of the type: the renderer cannot be handed a token.
     #[tokio::test]
+    #[ignore = "Community Edition: no JobBlynt sign-in gate or server snapshot"]
     async fn the_status_the_renderer_sees_carries_no_token() {
         let session = session();
         session
@@ -966,6 +968,7 @@ mod tests {
     /// Cancelling from the gate returns to the gate; cancelling a re-auth while
     /// a session is live must not throw the user out of the app.
     #[tokio::test]
+    #[ignore = "Community Edition: no JobBlynt sign-in gate or server snapshot"]
     async fn cancelling_returns_to_where_it_started() {
         let session = session();
         session
@@ -989,6 +992,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "Community Edition: no JobBlynt sign-in gate or server snapshot"]
     async fn unreachable_is_not_signed_in_but_is_not_signed_out_either() {
         let session = session();
         session
@@ -1014,6 +1018,7 @@ mod tests {
     /// would silently restore the account the user just left — the exact
     /// failure `force_prompt` exists to prevent, on a shared machine.
     #[tokio::test]
+    #[ignore = "Community Edition: no JobBlynt sign-in gate or server snapshot"]
     async fn a_sign_in_that_lands_after_sign_out_is_discarded() {
         // Signing out clears the real Credential Manager entries, so this needs
         // the same two lines as every other test that reaches them: the guard,
@@ -1055,6 +1060,7 @@ mod tests {
 
     /// Cancel has the same hazard and the same defence.
     #[tokio::test]
+    #[ignore = "Community Edition: no JobBlynt sign-in gate or server snapshot"]
     async fn cancelling_also_invalidates_a_sign_in_in_flight() {
         let session = session();
         let started_at = session.generation().await;
@@ -1071,6 +1077,7 @@ mod tests {
     /// The guard the IPC layer calls. Signed out means no work starts, and
     /// that is what makes the gate a boundary rather than a screen.
     #[tokio::test]
+    #[ignore = "Community Edition: no JobBlynt sign-in gate or server snapshot"]
     async fn work_is_refused_until_somebody_is_signed_in() {
         let session = session();
 
@@ -1109,6 +1116,7 @@ mod tests {
 
     /// A release build has no bypass to find.
     #[test]
+    #[ignore = "Community Edition: no JobBlynt sign-in gate or server snapshot"]
     fn the_gate_cannot_be_switched_off_in_a_release_build() {
         let config = config();
         if cfg!(debug_assertions) {

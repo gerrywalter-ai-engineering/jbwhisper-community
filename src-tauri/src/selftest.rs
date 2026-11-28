@@ -151,7 +151,12 @@ fn normalised(question: &str) -> String {
 /// One recorded question (24 kHz mono PCM16 WAV) played into system audio at
 /// speaking pace, then `pause` of silence, as an interviewer who waits for the
 /// answer. Real capture of system audio is muted meanwhile.
-async fn inject_question(state: &AppState, config: &crate::config::AppConfig, wav: &[u8], pause: Duration) {
+async fn inject_question(
+    state: &AppState,
+    config: &crate::config::AppConfig,
+    wav: &[u8],
+    pause: Duration,
+) {
     let pcm = wav_pcm(wav);
     let Ok(mut injector) = crate::live::inject::Injector::new(
         crate::audio::AudioSource::System,
@@ -166,7 +171,11 @@ async fn inject_question(state: &AppState, config: &crate::config::AppConfig, wa
     let silence = vec![0u8; SLICE];
     let mut ticker = tokio::time::interval(Duration::from_millis(40));
     let quiet = (pause.as_millis() / 40) as usize;
-    for slice in pcm.chunks(SLICE).map(<[u8]>::to_vec).chain(std::iter::repeat(silence).take(quiet)) {
+    for slice in pcm
+        .chunks(SLICE)
+        .map(<[u8]>::to_vec)
+        .chain(std::iter::repeat(silence).take(quiet))
+    {
         ticker.tick().await;
         let mut slice = slice;
         slice.resize(SLICE, 0);
@@ -181,7 +190,8 @@ fn wav_pcm(wav: &[u8]) -> Vec<u8> {
     let mut at = 12;
     while at + 8 <= wav.len() {
         let id = &wav[at..at + 4];
-        let size = u32::from_le_bytes([wav[at + 4], wav[at + 5], wav[at + 6], wav[at + 7]]) as usize;
+        let size =
+            u32::from_le_bytes([wav[at + 4], wav[at + 5], wav[at + 6], wav[at + 7]]) as usize;
         if id == b"data" {
             return wav[at + 8..(at + 8 + size).min(wav.len())].to_vec();
         }
@@ -218,15 +228,26 @@ async fn run_drafted(app: &AppHandle, report: &mut Report) {
         .filter(|path| !path.trim().is_empty())
         .filter_map(|path| std::fs::read(path.trim()).ok())
         .collect();
-    report.check("question recordings", questions.len() >= 2, format!("{} files", questions.len()));
+    report.check(
+        "question recordings",
+        questions.len() >= 2,
+        format!("{} files", questions.len()),
+    );
     if questions.len() < 2 {
         return;
     }
     let pause = Duration::from_secs(
-        std::env::var("JBW_SELFTEST_PAUSE").ok().and_then(|value| value.parse().ok()).unwrap_or(30),
+        std::env::var("JBW_SELFTEST_PAUSE")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(30),
     );
     let active = crate::avatar::set_avatar_active(app.clone(), app.state::<AppState>(), true).await;
-    report.check("live avatar on", active.is_ok() && crate::avatar::is_active(), "");
+    report.check(
+        "live avatar on",
+        active.is_ok() && crate::avatar::is_active(),
+        "",
+    );
     // The worker (Kaggle: about 4 minutes), then the window connects.
     let waited = std::time::Instant::now();
     let mut worker = false;
@@ -237,7 +258,11 @@ async fn run_drafted(app: &AppHandle, report: &mut Report) {
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
-    report.check("avatar worker ready", worker, format!("after {} s", waited.elapsed().as_secs()));
+    report.check(
+        "avatar worker ready",
+        worker,
+        format!("after {} s", waited.elapsed().as_secs()),
+    );
     if !worker {
         let _ = crate::avatar::set_avatar_active(app.clone(), app.state::<AppState>(), false).await;
         return;
@@ -251,7 +276,11 @@ async fn run_drafted(app: &AppHandle, report: &mut Report) {
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
-    report.check("avatar window connected with video", connected, format!("after {} s", waited.elapsed().as_secs()));
+    report.check(
+        "avatar window connected with video",
+        connected,
+        format!("after {} s", waited.elapsed().as_secs()),
+    );
     if !connected {
         let _ = crate::avatar::set_avatar_active(app.clone(), app.state::<AppState>(), false).await;
         return;
@@ -267,10 +296,20 @@ async fn run_drafted(app: &AppHandle, report: &mut Report) {
         crate::session::workspace::Answerer::Agent02,
     )
     .await;
-    report.check("Agent 02 answers", set.is_ok(), set.err().map(|error| error.to_string()).unwrap_or_default());
-    let caught_before = crate::live::engine::CAUGHT.lock().map_or(0, |caught| caught.len());
-    let heard_before = crate::live::engine::OWN_VOICE_HEARD_MS.lock().map_or(0, |heard| heard.len());
-    let voices_before = crate::live::engine::ANSWER_VOICES.lock().map_or(0, |voices| voices.len());
+    report.check(
+        "Agent 02 answers",
+        set.is_ok(),
+        set.err().map(|error| error.to_string()).unwrap_or_default(),
+    );
+    let caught_before = crate::live::engine::CAUGHT
+        .lock()
+        .map_or(0, |caught| caught.len());
+    let heard_before = crate::live::engine::OWN_VOICE_HEARD_MS
+        .lock()
+        .map_or(0, |heard| heard.len());
+    let voices_before = crate::live::engine::ANSWER_VOICES
+        .lock()
+        .map_or(0, |voices| voices.len());
     let started = match crate::compliance::session::ensure_mode_authorization(
         app,
         crate::compliance::InterviewMode::Practice,
@@ -280,7 +319,14 @@ async fn run_drafted(app: &AppHandle, report: &mut Report) {
         Ok(_) => crate::ipc::start_conversation(app.clone(), app.state::<AppState>()).await,
         Err(error) => Err(error),
     };
-    report.check("interview started", started.is_ok(), started.err().map(|error| error.to_string()).unwrap_or_default());
+    report.check(
+        "interview started",
+        started.is_ok(),
+        started
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default(),
+    );
     report.check(
         "questions come from system audio",
         state.conversation.questions_from() == crate::audio::AudioSource::System,
@@ -294,7 +340,9 @@ async fn run_drafted(app: &AppHandle, report: &mut Report) {
     );
 
     let config = state.config().await;
-    let play_device = std::env::var("JBW_SELFTEST_PLAY_DEVICE").ok().filter(|device| !device.trim().is_empty());
+    let play_device = std::env::var("JBW_SELFTEST_PLAY_DEVICE")
+        .ok()
+        .filter(|device| !device.trim().is_empty());
     let mut asked_at = Vec::new();
     if let Some(device) = play_device {
         // Real devices: played on the output the call would play on; system
@@ -302,11 +350,15 @@ async fn run_drafted(app: &AppHandle, report: &mut Report) {
         report.check(
             "system audio records the device the questions play on",
             config.audio.system_device.as_deref().map(str::trim) == Some(device.trim()),
-            format!("playing on {device:?}, system audio records {:?}", config.audio.system_device),
+            format!(
+                "playing on {device:?}, system audio records {:?}",
+                config.audio.system_device
+            ),
         );
         let opened = {
             let device = device.clone();
-            tokio::task::spawn_blocking(move || crate::live::playback::Player::open(Some(&device))).await
+            tokio::task::spawn_blocking(move || crate::live::playback::Player::open(Some(&device)))
+                .await
         };
         let player = match opened {
             Ok(Ok(player)) => player,
@@ -328,14 +380,18 @@ async fn run_drafted(app: &AppHandle, report: &mut Report) {
             asked_at.push(began + length);
         }
     } else {
-        state.audio.set_injected(crate::audio::AudioSource::System, true);
+        state
+            .audio
+            .set_injected(crate::audio::AudioSource::System, true);
         for wav in &questions {
             let length = Duration::from_millis(wav_pcm(wav).len() as u64 * 1000 / 48_000);
             let began = std::time::Instant::now();
             inject_question(&state, &config, wav, pause).await;
             asked_at.push(began + length);
         }
-        state.audio.set_injected(crate::audio::AudioSource::System, false);
+        state
+            .audio
+            .set_injected(crate::audio::AudioSource::System, false);
     }
 
     let caught: Vec<(std::time::Instant, String)> = crate::live::engine::CAUGHT
@@ -359,7 +415,11 @@ async fn run_drafted(app: &AppHandle, report: &mut Report) {
         format!(
             "{} caught, ms after each question ended: {caught_ms:?}: {}",
             caught.len(),
-            caught.iter().map(|(_, question)| question.chars().take(70).collect::<String>()).collect::<Vec<_>>().join(" | ")
+            caught
+                .iter()
+                .map(|(_, question)| question.chars().take(70).collect::<String>())
+                .collect::<Vec<_>>()
+                .join(" | ")
         ),
     );
     report.check(
@@ -371,7 +431,11 @@ async fn run_drafted(app: &AppHandle, report: &mut Report) {
     let answered = record
         .turns
         .iter()
-        .filter(|turn| turn.answers.iter().any(|answer| !answer.text.trim().is_empty()))
+        .filter(|turn| {
+            turn.answers
+                .iter()
+                .any(|answer| !answer.text.trim().is_empty())
+        })
         .count();
     report.check(
         "every question has its answer in the answer field",
@@ -389,7 +453,10 @@ async fn run_drafted(app: &AppHandle, report: &mut Report) {
     report.check(
         "every answer was spoken (heard in the avatar window)",
         heard.len() >= questions.len(),
-        format!("{} heard, by {voices:?}, ms after each question was caught: {heard:?}", heard.len()),
+        format!(
+            "{} heard, by {voices:?}, ms after each question was caught: {heard:?}",
+            heard.len()
+        ),
     );
     report.check(
         "each answer heard within 8 s of being caught",
@@ -404,11 +471,23 @@ async fn run_drafted(app: &AppHandle, report: &mut Report) {
         );
     }
     let text = all_answers(&record);
-    let leaks: Vec<&str> = LEAKS.iter().copied().filter(|phrase| text.contains(phrase)).collect();
-    report.check("no answer talks about itself", leaks.is_empty(), format!("{leaks:?}"));
+    let leaks: Vec<&str> = LEAKS
+        .iter()
+        .copied()
+        .filter(|phrase| text.contains(phrase))
+        .collect();
+    report.check(
+        "no answer talks about itself",
+        leaks.is_empty(),
+        format!("{leaks:?}"),
+    );
 
     let stopped = crate::ipc::terminate_session(app, EndReason::User).await;
-    report.check("stop: everything terminated", stopped.clean, format!("still running: {:?}", stopped.still_running));
+    report.check(
+        "stop: everything terminated",
+        stopped.clean,
+        format!("still running: {:?}", stopped.still_running),
+    );
     let _ = crate::ipc::set_answerer(app.clone(), app.state::<AppState>(), answerer_before).await;
     let _ = crate::avatar::set_avatar_active(app.clone(), app.state::<AppState>(), false).await;
 }
@@ -445,7 +524,10 @@ async fn run_own_voice(app: &AppHandle, report: &mut Report) {
     report.check(
         "live avatar on",
         active.is_ok() && crate::avatar::is_active(),
-        active.err().map(|error| error.to_string()).unwrap_or_default(),
+        active
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default(),
     );
     // The cloud GPU starts with JBWhisper; then the window connects and the
     // voice warms up.
@@ -492,7 +574,10 @@ async fn run_own_voice(app: &AppHandle, report: &mut Report) {
         report.check(
             "interview started",
             started.is_ok(),
-            started.err().map(|error| error.to_string()).unwrap_or_default(),
+            started
+                .err()
+                .map(|error| error.to_string())
+                .unwrap_or_default(),
         );
         report.check(
             "questions come from system audio",
@@ -503,7 +588,8 @@ async fn run_own_voice(app: &AppHandle, report: &mut Report) {
         report.check(
             "the drafted route answers (as in training)",
             state.live.interview_running()
-                && crate::live::catcher::route_now() == crate::live::catcher::InterviewRoute::Drafted,
+                && crate::live::catcher::route_now()
+                    == crate::live::catcher::InterviewRoute::Drafted,
             "",
         );
         let _ = std::fs::write(state.paths.data_dir.join("selftest-listening"), b"1");
@@ -513,13 +599,22 @@ async fn run_own_voice(app: &AppHandle, report: &mut Report) {
             .unwrap_or(60);
         tokio::time::sleep(Duration::from_secs(secs)).await;
 
-        let opened = crate::live::session::OPENED.load(std::sync::atomic::Ordering::Relaxed) - opened_before;
-        report.check("own voice ready: GPT-Live never opened, never heard", opened == 0, format!("{opened} sessions"));
+        let opened =
+            crate::live::session::OPENED.load(std::sync::atomic::Ordering::Relaxed) - opened_before;
+        report.check(
+            "own voice ready: GPT-Live never opened, never heard",
+            opened == 0,
+            format!("{opened} sessions"),
+        );
         let record = state.interview.snapshot();
         let answered = record
             .turns
             .iter()
-            .filter(|turn| turn.answers.iter().any(|answer| !answer.text.trim().is_empty()))
+            .filter(|turn| {
+                turn.answers
+                    .iter()
+                    .any(|answer| !answer.text.trim().is_empty())
+            })
             .count();
         let questions: Vec<String> = record
             .turns
@@ -529,7 +624,11 @@ async fn run_own_voice(app: &AppHandle, report: &mut Report) {
         report.check(
             "every question became a turn with an answer",
             record.turns.len() >= 2 && answered == record.turns.len(),
-            format!("{} turns, {answered} answered: {}", record.turns.len(), questions.join(" | ")),
+            format!(
+                "{} turns, {answered} answered: {}",
+                record.turns.len(),
+                questions.join(" | ")
+            ),
         );
         let heard: Vec<u64> = crate::live::engine::OWN_VOICE_HEARD_MS
             .lock()
@@ -538,7 +637,10 @@ async fn run_own_voice(app: &AppHandle, report: &mut Report) {
         report.check(
             "the own voice spoke every answer",
             heard.len() >= 2 && heard.len() >= record.turns.len(),
-            format!("{} answers heard, ms after each question: {heard:?}", heard.len()),
+            format!(
+                "{} answers heard, ms after each question: {heard:?}",
+                heard.len()
+            ),
         );
         report.check(
             "each answer heard within 8 s of the question",
@@ -546,8 +648,16 @@ async fn run_own_voice(app: &AppHandle, report: &mut Report) {
             format!("{heard:?}"),
         );
         let text = all_answers(&record);
-        let leaks: Vec<&str> = LEAKS.iter().copied().filter(|phrase| text.contains(phrase)).collect();
-        report.check("no answer talks about itself", leaks.is_empty(), format!("{leaks:?}"));
+        let leaks: Vec<&str> = LEAKS
+            .iter()
+            .copied()
+            .filter(|phrase| text.contains(phrase))
+            .collect();
+        report.check(
+            "no answer talks about itself",
+            leaks.is_empty(),
+            format!("{leaks:?}"),
+        );
 
         let stopped = crate::ipc::terminate_session(app, EndReason::User).await;
         report.check(
@@ -556,7 +666,8 @@ async fn run_own_voice(app: &AppHandle, report: &mut Report) {
             format!("still running: {:?}", stopped.still_running),
         );
         let _ = std::fs::remove_file(state.paths.data_dir.join("selftest-listening"));
-        let _ = crate::ipc::set_answerer(app.clone(), app.state::<AppState>(), answerer_before).await;
+        let _ =
+            crate::ipc::set_answerer(app.clone(), app.state::<AppState>(), answerer_before).await;
     }
     let _ = crate::avatar::set_avatar_active(app.clone(), app.state::<AppState>(), false).await;
     crate::avatar::cloud::stop(&state.config().await.live.avatar).await;
@@ -608,13 +719,20 @@ async fn run_system(app: &AppHandle, report: &mut Report) {
     report.check(
         "interview started on system audio",
         started.is_ok(),
-        started.err().map(|error| error.to_string()).unwrap_or_default(),
+        started
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default(),
     );
     let config = state.config().await;
     report.check(
         "questions come from system audio",
         state.conversation.questions_from() == crate::audio::AudioSource::System,
-        format!("{:?} on {:?}", state.conversation.questions_from(), config.audio.system_device),
+        format!(
+            "{:?} on {:?}",
+            state.conversation.questions_from(),
+            config.audio.system_device
+        ),
     );
     // Marker for the driver script: listening, play the questions now.
     let _ = std::fs::write(state.paths.data_dir.join("selftest-listening"), b"1");
@@ -629,7 +747,11 @@ async fn run_system(app: &AppHandle, report: &mut Report) {
     let answered = record
         .turns
         .iter()
-        .filter(|turn| turn.answers.iter().any(|answer| !answer.text.trim().is_empty()))
+        .filter(|turn| {
+            turn.answers
+                .iter()
+                .any(|answer| !answer.text.trim().is_empty())
+        })
         .count();
     report.check(
         "every question from the call became a turn with an answer",
@@ -641,10 +763,22 @@ async fn run_system(app: &AppHandle, report: &mut Report) {
         .iter()
         .map(|turn| turn.question.chars().take(90).collect())
         .collect();
-    report.check("questions heard on system audio", !questions.is_empty(), questions.join(" | "));
+    report.check(
+        "questions heard on system audio",
+        !questions.is_empty(),
+        questions.join(" | "),
+    );
     let text = all_answers(&record);
-    let leaks: Vec<&str> = LEAKS.iter().copied().filter(|phrase| text.contains(phrase)).collect();
-    report.check("no answer talks about itself", leaks.is_empty(), format!("{leaks:?}"));
+    let leaks: Vec<&str> = LEAKS
+        .iter()
+        .copied()
+        .filter(|phrase| text.contains(phrase))
+        .collect();
+    report.check(
+        "no answer talks about itself",
+        leaks.is_empty(),
+        format!("{leaks:?}"),
+    );
 
     let stopped = crate::ipc::terminate_session(app, EndReason::User).await;
     report.check(
@@ -727,9 +861,13 @@ async fn run_stage_b(app: &AppHandle, report: &mut Report) {
     // from there, whatever the person chose. Put back at the end.
     let questions_before = state.config().await.audio.questions_from;
     let _ = state
-        .update_config(|config| config.audio.questions_from = Some(crate::audio::AudioSource::System))
+        .update_config(|config| {
+            config.audio.questions_from = Some(crate::audio::AudioSource::System)
+        })
         .await;
-    state.conversation.set_questions_from(crate::audio::AudioSource::System);
+    state
+        .conversation
+        .set_questions_from(crate::audio::AudioSource::System);
     let started = match crate::compliance::session::ensure_mode_authorization(
         app,
         crate::compliance::InterviewMode::Practice,
@@ -744,7 +882,10 @@ async fn run_stage_b(app: &AppHandle, report: &mut Report) {
         started.is_ok() && state.conversation.questions_from() == crate::audio::AudioSource::System,
         format!(
             "{} questions from {:?}",
-            started.err().map(|error| error.to_string()).unwrap_or_default(),
+            started
+                .err()
+                .map(|error| error.to_string())
+                .unwrap_or_default(),
             state.conversation.questions_from()
         ),
     );
@@ -763,21 +904,61 @@ async fn run_stage_b(app: &AppHandle, report: &mut Report) {
     report.check(
         "architecture question answered with a diagram",
         got && diagram,
-        format!("{} turns; first: {}", record.turns.len(), record.turns.first().map(|turn| turn.question.chars().take(80).collect::<String>()).unwrap_or_default()),
+        format!(
+            "{} turns; first: {}",
+            record.turns.len(),
+            record
+                .turns
+                .first()
+                .map(|turn| turn.question.chars().take(80).collect::<String>())
+                .unwrap_or_default()
+        ),
     );
 
     // 2. Every switch and the answerer, mid-run.
     let mut toggled = Vec::new();
-    for (name, other) in [("notes_first", None), ("diagrams", Some("always")), ("coding_tests", None), ("screens_join", None)] {
+    for (name, other) in [
+        ("notes_first", None),
+        ("diagrams", Some("always")),
+        ("coding_tests", None),
+        ("screens_join", None),
+    ] {
         let before = state.interview.switches().word(name);
         let flipped = other.unwrap_or(if before == "on" { "off" } else { "on" });
-        let there = crate::ipc::set_live_switch(app.clone(), app.state::<AppState>(), name.to_owned(), flipped.to_owned()).await.is_ok();
-        let back = crate::ipc::set_live_switch(app.clone(), app.state::<AppState>(), name.to_owned(), before.to_owned()).await.is_ok();
-        toggled.push(format!("{name} {before}->{flipped}->{before}: {}", there && back));
+        let there = crate::ipc::set_live_switch(
+            app.clone(),
+            app.state::<AppState>(),
+            name.to_owned(),
+            flipped.to_owned(),
+        )
+        .await
+        .is_ok();
+        let back = crate::ipc::set_live_switch(
+            app.clone(),
+            app.state::<AppState>(),
+            name.to_owned(),
+            before.to_owned(),
+        )
+        .await
+        .is_ok();
+        toggled.push(format!(
+            "{name} {before}->{flipped}->{before}: {}",
+            there && back
+        ));
     }
-    let to_agent = crate::ipc::set_answerer(app.clone(), app.state::<AppState>(), crate::session::workspace::Answerer::Agent02).await;
+    let to_agent = crate::ipc::set_answerer(
+        app.clone(),
+        app.state::<AppState>(),
+        crate::session::workspace::Answerer::Agent02,
+    )
+    .await;
     tokio::time::sleep(Duration::from_secs(4)).await;
-    let back_classic = crate::ipc::set_answerer(app.clone(), app.state::<AppState>(), crate::session::workspace::Answerer::Classic).await;
+    let back_classic = crate::ipc::set_answerer(
+        app.clone(),
+        app.state::<AppState>(),
+        crate::session::workspace::Answerer::Classic,
+    )
+    .await;
     tokio::time::sleep(Duration::from_secs(2)).await;
     let still = state.conversation.is_running().await && state.transcription.is_running().await;
     report.check(
@@ -866,7 +1047,8 @@ async fn run_stage_b(app: &AppHandle, report: &mut Report) {
     let heard = wait_for(&played(4), 90).await;
     tokio::time::sleep(Duration::from_secs(35)).await;
     let record = state.interview.snapshot();
-    let new: Vec<&crate::session::workspace::Turn> = record.turns.iter().skip(turns_before).collect();
+    let new: Vec<&crate::session::workspace::Turn> =
+        record.turns.iter().skip(turns_before).collect();
     let spoken_after: String = new
         .iter()
         .skip(1)
@@ -875,23 +1057,36 @@ async fn run_stage_b(app: &AppHandle, report: &mut Report) {
         .collect::<Vec<_>>()
         .join(" ")
         .to_lowercase();
-    let came_back = ["coming back", "back to", "as i was saying", "where i was", "to continue", "continuing"]
-        .iter()
-        .any(|bridge| spoken_after.contains(bridge));
+    let came_back = [
+        "coming back",
+        "back to",
+        "as i was saying",
+        "where i was",
+        "to continue",
+        "continuing",
+    ]
+    .iter()
+    .any(|bridge| spoken_after.contains(bridge));
     report.check(
         "Agent 02 interrupted mid-answer: answers the interruption, then comes back",
         to_agent.is_ok() && heard && new.len() >= 2 && came_back,
         format!(
             "{} new turns: {}; after the interruption: {}",
             new.len(),
-            new.iter().map(|turn| turn.question.chars().take(70).collect::<String>()).collect::<Vec<_>>().join(" | "),
+            new.iter()
+                .map(|turn| turn.question.chars().take(70).collect::<String>())
+                .collect::<Vec<_>>()
+                .join(" | "),
             spoken_after.chars().take(300).collect::<String>()
         ),
     );
     report.check(
         "no echo: Agent 02's own voice never became an interviewer question",
         new.len() <= 3,
-        format!("{} new turns for one question and one interruption", new.len()),
+        format!(
+            "{} new turns for one question and one interruption",
+            new.len()
+        ),
     );
     let _ = crate::ipc::set_answerer(
         app.clone(),
@@ -905,20 +1100,42 @@ async fn run_stage_b(app: &AppHandle, report: &mut Report) {
         .turns
         .iter()
         .map(|turn| {
-            let authors: std::collections::BTreeSet<String> =
-                turn.answers.iter().map(|answer| format!("{:?}", answer.author)).collect();
-            format!("turn {}: {} answers, authors {authors:?}", turn.turn_id, turn.answers.len())
+            let authors: std::collections::BTreeSet<String> = turn
+                .answers
+                .iter()
+                .map(|answer| format!("{:?}", answer.author))
+                .collect();
+            format!(
+                "turn {}: {} answers, authors {authors:?}",
+                turn.turn_id,
+                turn.answers.len()
+            )
         })
         .collect();
     let one_author = record.turns.iter().all(|turn| {
-        let authors: std::collections::BTreeSet<String> =
-            turn.answers.iter().map(|answer| format!("{:?}", answer.author)).collect();
+        let authors: std::collections::BTreeSet<String> = turn
+            .answers
+            .iter()
+            .map(|answer| format!("{:?}", answer.author))
+            .collect();
         authors.len() == 1
     });
-    report.check("every turn answered by exactly one author", one_author, lines.join("; "));
+    report.check(
+        "every turn answered by exactly one author",
+        one_author,
+        lines.join("; "),
+    );
     let text = all_answers(&record);
-    let leaks: Vec<&str> = LEAKS.iter().copied().filter(|phrase| text.contains(phrase)).collect();
-    report.check("no answer talks about itself", leaks.is_empty(), format!("{leaks:?}"));
+    let leaks: Vec<&str> = LEAKS
+        .iter()
+        .copied()
+        .filter(|phrase| text.contains(phrase))
+        .collect();
+    report.check(
+        "no answer talks about itself",
+        leaks.is_empty(),
+        format!("{leaks:?}"),
+    );
 
     let stopped = crate::ipc::terminate_session(app, EndReason::User).await;
     report.check(
@@ -926,7 +1143,13 @@ async fn run_stage_b(app: &AppHandle, report: &mut Report) {
         stopped.clean,
         format!("still running: {:?}", stopped.still_running),
     );
-    for name in ["selftest-step", "selftest-played-1", "selftest-played-2", "selftest-played-3", "selftest-played-4"] {
+    for name in [
+        "selftest-step",
+        "selftest-played-1",
+        "selftest-played-2",
+        "selftest-played-3",
+        "selftest-played-4",
+    ] {
         let _ = std::fs::remove_file(state.paths.data_dir.join(name));
     }
     let _ = crate::ipc::set_answerer(app.clone(), app.state::<AppState>(), answerer_before).await;
@@ -980,7 +1203,10 @@ async fn run_screen(app: &AppHandle, report: &mut Report, then_controls: bool) {
     report.check(
         "interview started",
         started.is_ok(),
-        started.err().map(|error| error.to_string()).unwrap_or_default(),
+        started
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default(),
     );
     let _ = std::fs::write(data.join("selftest-screen-ready"), b"1");
     let shown = data.join("selftest-screen-shown");
@@ -1001,7 +1227,11 @@ async fn run_screen(app: &AppHandle, report: &mut Report, then_controls: bool) {
         asked.is_ok(),
         format!(
             "{} after {} ms",
-            asked.as_ref().err().map(|error| error.to_string()).unwrap_or_default(),
+            asked
+                .as_ref()
+                .err()
+                .map(|error| error.to_string())
+                .unwrap_or_default(),
             began.elapsed().as_millis()
         ),
     );
@@ -1015,7 +1245,10 @@ async fn run_screen(app: &AppHandle, report: &mut Report, then_controls: bool) {
             .iter()
             .rev()
             .flat_map(|turn| turn.answers.iter())
-            .find(|answer| answer.state == crate::session::workspace::AnswerState::Done && !answer.text.trim().is_empty())
+            .find(|answer| {
+                answer.state == crate::session::workspace::AnswerState::Done
+                    && !answer.text.trim().is_empty()
+            })
         {
             text = format!("{} {}", answer.text, answer.live_text);
             break;
@@ -1043,13 +1276,20 @@ async fn run_screen(app: &AppHandle, report: &mut Report, then_controls: bool) {
     );
     report.check(
         "a code answer for a coding task",
-        text.contains("```") || text.contains("def ") || text.contains("function ") || text.contains("public "),
+        text.contains("```")
+            || text.contains("def ")
+            || text.contains("function ")
+            || text.contains("public "),
         "",
     );
 
     if !then_controls {
         let stopped = crate::ipc::terminate_session(app, EndReason::User).await;
-        report.check("stop: everything terminated", stopped.clean, format!("still running: {:?}", stopped.still_running));
+        report.check(
+            "stop: everything terminated",
+            stopped.clean,
+            format!("still running: {:?}", stopped.still_running),
+        );
     }
     for name in ["selftest-screen-ready", "selftest-screen-shown"] {
         let _ = std::fs::remove_file(data.join(name));
@@ -1077,8 +1317,12 @@ async fn run_evidence(app: &AppHandle, report: &mut Report) {
     }
     let path = std::env::var("JBW_SELFTEST_EVIDENCE").unwrap_or_default();
     let contents = std::fs::read_to_string(&path).unwrap_or_default();
-    let before = crate::ipc::training_evidence_summary(app.state::<AppState>()).await.ok().flatten();
-    let loaded = crate::ipc::load_training_evidence(app.state::<AppState>(), contents, path.clone()).await;
+    let before = crate::ipc::training_evidence_summary(app.state::<AppState>())
+        .await
+        .ok()
+        .flatten();
+    let loaded =
+        crate::ipc::load_training_evidence(app.state::<AppState>(), contents, path.clone()).await;
     report.check(
         "the training evidence file uploads",
         loaded.as_ref().is_ok_and(|summary| summary.questions > 1),
@@ -1095,7 +1339,10 @@ async fn run_evidence(app: &AppHandle, report: &mut Report) {
     report.check(
         "training started: Agent 01 asks, Agent 02 answers",
         started.is_ok(),
-        started.err().map(|error| error.to_string()).unwrap_or_default(),
+        started
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default(),
     );
     // Until Agent 01 has asked the second listed question and Agent 02 has
     // answered the first, or 180 s.
@@ -1106,7 +1353,11 @@ async fn run_evidence(app: &AppHandle, report: &mut Report) {
         asked = record
             .turns
             .iter()
-            .filter_map(|turn| evidence.listed_index(&turn.question).map(|index| (index, turn.question.clone())))
+            .filter_map(|turn| {
+                evidence
+                    .listed_index(&turn.question)
+                    .map(|index| (index, turn.question.clone()))
+            })
             .collect();
         answered_first = record.turns.iter().any(|turn| {
             evidence.listed_index(&turn.question) == Some(0)
@@ -1121,7 +1372,11 @@ async fn run_evidence(app: &AppHandle, report: &mut Report) {
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
     let record = state.interview.snapshot();
-    let all: Vec<String> = record.turns.iter().map(|turn| turn.question.chars().take(90).collect()).collect();
+    let all: Vec<String> = record
+        .turns
+        .iter()
+        .map(|turn| turn.question.chars().take(90).collect())
+        .collect();
     report.check(
         "Agent 01 asks the first listed question first",
         asked.first().is_some_and(|(index, _)| *index == 0),
@@ -1159,7 +1414,11 @@ async fn run_evidence(app: &AppHandle, report: &mut Report) {
         report.check(
             "Agent 01 asks in the list's language",
             !questions.is_empty() && off_questions.is_empty(),
-            format!("{} in {}; off: {off_questions:?}", questions.len(), lang.name()),
+            format!(
+                "{} in {}; off: {off_questions:?}",
+                questions.len(),
+                lang.name()
+            ),
         );
         let answers: Vec<String> = record
             .turns
@@ -1167,7 +1426,11 @@ async fn run_evidence(app: &AppHandle, report: &mut Report) {
             .filter(|turn| evidence.listed_index(&turn.question).is_some())
             .flat_map(|turn| turn.answers.iter())
             .filter(|answer| answer.state == crate::session::workspace::AnswerState::Done)
-            .map(|answer| format!("{} {}", answer.text, answer.live_text).trim().to_owned())
+            .map(|answer| {
+                format!("{} {}", answer.text, answer.live_text)
+                    .trim()
+                    .to_owned()
+            })
             .filter(|text| !text.is_empty())
             .collect();
         let off_answers: Vec<String> = answers
@@ -1178,12 +1441,20 @@ async fn run_evidence(app: &AppHandle, report: &mut Report) {
         report.check(
             "Agent 02 answers (answer box and record) in the same language",
             !answers.is_empty() && off_answers.is_empty(),
-            format!("{} answers in {}; off: {off_answers:?}", answers.len(), lang.name()),
+            format!(
+                "{} answers in {}; off: {off_answers:?}",
+                answers.len(),
+                lang.name()
+            ),
         );
     }
 
     let stopped = crate::ipc::terminate_session(app, EndReason::User).await;
-    report.check("stop: everything terminated", stopped.clean, format!("still running: {:?}", stopped.still_running));
+    report.check(
+        "stop: everything terminated",
+        stopped.clean,
+        format!("still running: {:?}", stopped.still_running),
+    );
     // Leave the evidence as it was before the test.
     if before.is_none() {
         let _ = crate::ipc::clear_training_evidence(app.state::<AppState>()).await;
@@ -1214,15 +1485,23 @@ async fn run_language(app: &AppHandle, report: &mut Report) {
         return;
     }
     let language_before = state.config().await.live.answer_language.clone();
-    let _ = crate::ipc::set_answer_language(app.clone(), app.state::<AppState>(), "auto".into()).await;
+    let _ =
+        crate::ipc::set_answer_language(app.clone(), app.state::<AppState>(), "auto".into()).await;
     let path = std::env::var("JBW_SELFTEST_EVIDENCE").unwrap_or_default();
     let contents = std::fs::read_to_string(&path).unwrap_or_default();
-    let before = crate::ipc::training_evidence_summary(app.state::<AppState>()).await.ok().flatten();
-    let loaded = crate::ipc::load_training_evidence(app.state::<AppState>(), contents, path.clone()).await;
+    let before = crate::ipc::training_evidence_summary(app.state::<AppState>())
+        .await
+        .ok()
+        .flatten();
+    let loaded =
+        crate::ipc::load_training_evidence(app.state::<AppState>(), contents, path.clone()).await;
     report.check(
         "the two-language question list uploads",
         loaded.is_ok(),
-        loaded.err().map(|error| error.to_string()).unwrap_or_default(),
+        loaded
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default(),
     );
     let Some(evidence) = state.live.training_evidence() else {
         return;
@@ -1231,26 +1510,36 @@ async fn run_language(app: &AppHandle, report: &mut Report) {
     report.check(
         "training started",
         started.is_ok(),
-        started.err().map(|error| error.to_string()).unwrap_or_default(),
+        started
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default(),
     );
 
     // The finished answer to listed question `index`, with its question and
     // whether it stood on notes.
     let answered = |index: usize| -> Option<(String, String, bool)> {
         let record = state.interview.snapshot();
-        record.turns.iter().rev().find(|turn| evidence.listed_index(&turn.question) == Some(index)).and_then(|turn| {
-            turn.answers
-                .iter()
-                .filter(|answer| answer.state == AnswerState::Done)
-                .map(|answer| {
-                    (
-                        turn.question.clone(),
-                        format!("{} {}", answer.text, answer.live_text).trim().to_owned(),
-                        !answer.evidence.is_empty(),
-                    )
-                })
-                .find(|(_, text, _)| text.split_whitespace().count() > 8)
-        })
+        record
+            .turns
+            .iter()
+            .rev()
+            .find(|turn| evidence.listed_index(&turn.question) == Some(index))
+            .and_then(|turn| {
+                turn.answers
+                    .iter()
+                    .filter(|answer| answer.state == AnswerState::Done)
+                    .map(|answer| {
+                        (
+                            turn.question.clone(),
+                            format!("{} {}", answer.text, answer.live_text)
+                                .trim()
+                                .to_owned(),
+                            !answer.evidence.is_empty(),
+                        )
+                    })
+                    .find(|(_, text, _)| text.split_whitespace().count() > 8)
+            })
     };
     async fn wait_answer(
         answered: &(dyn Fn(usize) -> Option<(String, String, bool)> + Sync),
@@ -1272,7 +1561,10 @@ async fn run_language(app: &AppHandle, report: &mut Report) {
     report.check(
         "German question answered in German from English notes (grounded, carried over)",
         detect(&q1) == Some(Lang::German) && detect(&a1) == Some(Lang::German) && grounded1,
-        format!("grounded {grounded1}; Q: {q1} | A: {}", a1.chars().take(200).collect::<String>()),
+        format!(
+            "grounded {grounded1}; Q: {q1} | A: {}",
+            a1.chars().take(200).collect::<String>()
+        ),
     );
 
     // 2. An English question in the same conversation: switched to English.
@@ -1296,7 +1588,8 @@ async fn run_language(app: &AppHandle, report: &mut Report) {
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
-    let driver = std::fs::read_to_string(data.join("selftest-language-clicked")).unwrap_or_default();
+    let driver =
+        std::fs::read_to_string(data.join("selftest-language-clicked")).unwrap_or_default();
     report.check(
         "the answer window's language switch (clicked) is set to DE",
         switched,
@@ -1311,8 +1604,13 @@ async fn run_language(app: &AppHandle, report: &mut Report) {
     );
 
     let stopped = crate::ipc::terminate_session(app, EndReason::User).await;
-    report.check("stop: everything terminated", stopped.clean, format!("still running: {:?}", stopped.still_running));
-    let _ = crate::ipc::set_answer_language(app.clone(), app.state::<AppState>(), language_before).await;
+    report.check(
+        "stop: everything terminated",
+        stopped.clean,
+        format!("still running: {:?}", stopped.still_running),
+    );
+    let _ = crate::ipc::set_answer_language(app.clone(), app.state::<AppState>(), language_before)
+        .await;
     if before.is_none() {
         let _ = crate::ipc::clear_training_evidence(app.state::<AppState>()).await;
     }
@@ -1350,9 +1648,13 @@ async fn run_deeper(app: &AppHandle, report: &mut Report) {
     let _ = crate::ipc::set_answerer(app.clone(), app.state::<AppState>(), Answerer::Agent02).await;
     let questions_before = state.config().await.audio.questions_from;
     let _ = state
-        .update_config(|config| config.audio.questions_from = Some(crate::audio::AudioSource::System))
+        .update_config(|config| {
+            config.audio.questions_from = Some(crate::audio::AudioSource::System)
+        })
         .await;
-    state.conversation.set_questions_from(crate::audio::AudioSource::System);
+    state
+        .conversation
+        .set_questions_from(crate::audio::AudioSource::System);
     let started = match crate::compliance::session::ensure_mode_authorization(
         app,
         crate::compliance::InterviewMode::Practice,
@@ -1365,24 +1667,38 @@ async fn run_deeper(app: &AppHandle, report: &mut Report) {
     report.check(
         "interview started, Agent 02 answering from system audio",
         started.is_ok() && state.interview.answerer() == Answerer::Agent02,
-        started.err().map(|error| error.to_string()).unwrap_or_default(),
+        started
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default(),
     );
 
     // The newest finished answer, once it has stopped growing for 6 s.
-    async fn settled_answer(state: &AppState, after_turns: usize, secs: u64) -> Option<(String, String)> {
+    async fn settled_answer(
+        state: &AppState,
+        after_turns: usize,
+        secs: u64,
+    ) -> Option<(String, String)> {
         let mut last = String::new();
         let mut stable = 0;
         for _ in 0..secs * 2 {
             let record = state.interview.snapshot();
             if let Some(turn) = record.turns.iter().skip(after_turns).rev().find(|turn| {
-                turn.answers.iter().any(|answer| answer.state == AnswerState::Done && !(answer.text.trim().is_empty() && answer.live_text.trim().is_empty()))
+                turn.answers.iter().any(|answer| {
+                    answer.state == AnswerState::Done
+                        && !(answer.text.trim().is_empty() && answer.live_text.trim().is_empty())
+                })
             }) {
                 let text = turn
                     .answers
                     .iter()
                     .rev()
                     .find(|answer| answer.state == AnswerState::Done)
-                    .map(|answer| format!("{} {}", answer.text, answer.live_text).trim().to_owned())
+                    .map(|answer| {
+                        format!("{} {}", answer.text, answer.live_text)
+                            .trim()
+                            .to_owned()
+                    })
                     .unwrap_or_default();
                 if text == last {
                     stable += 1;
@@ -1410,12 +1726,19 @@ async fn run_deeper(app: &AppHandle, report: &mut Report) {
 
     step(1);
     let heard = wait_for(&played(1), 60).await;
-    let first = if heard { settled_answer(&state, 0, 90).await } else { None };
+    let first = if heard {
+        settled_answer(&state, 0, 90).await
+    } else {
+        None
+    };
     let (question, answer) = first.clone().unwrap_or_default();
     report.check(
         "a several-point question gets overview, points and the offer to go deeper",
         crate::answer::prompt::offers_deeper(&answer),
-        format!("Q: {question} | A: {}", answer.chars().take(600).collect::<String>()),
+        format!(
+            "Q: {question} | A: {}",
+            answer.chars().take(600).collect::<String>()
+        ),
     );
 
     let turns_before = state.interview.snapshot().turns.len();
@@ -1430,7 +1753,10 @@ async fn run_deeper(app: &AppHandle, report: &mut Report) {
                 .turns
                 .iter()
                 .skip(turns_before.saturating_sub(1))
-                .find(|turn| turn.question.starts_with(crate::answer::prompt::DEEPER_PREFIX))
+                .find(|turn| {
+                    turn.question
+                        .starts_with(crate::answer::prompt::DEEPER_PREFIX)
+                })
                 .map(|turn| turn.question.clone());
             if deeper_turn.is_some() {
                 break;
@@ -1443,7 +1769,9 @@ async fn run_deeper(app: &AppHandle, report: &mut Report) {
     let (deeper_question, deeper_answer) = deeper.unwrap_or_default();
     report.check(
         "the yes opens a deeper turn about the same topic",
-        deeper_turn.as_deref().is_some_and(|q| q.to_lowercase().contains("object")),
+        deeper_turn
+            .as_deref()
+            .is_some_and(|q| q.to_lowercase().contains("object")),
         format!("{deeper_turn:?}"),
     );
     report.check(
@@ -1452,12 +1780,22 @@ async fn run_deeper(app: &AppHandle, report: &mut Report) {
             && !deeper_answer.is_empty()
             && deeper_answer != answer
             && deeper_answer.split_whitespace().count() >= 40,
-        format!("{} words: {}", deeper_answer.split_whitespace().count(), deeper_answer.chars().take(600).collect::<String>()),
+        format!(
+            "{} words: {}",
+            deeper_answer.split_whitespace().count(),
+            deeper_answer.chars().take(600).collect::<String>()
+        ),
     );
 
     let stopped = crate::ipc::terminate_session(app, EndReason::User).await;
-    report.check("stop: everything terminated", stopped.clean, format!("still running: {:?}", stopped.still_running));
-    let _ = state.update_config(|config| config.audio.questions_from = questions_before).await;
+    report.check(
+        "stop: everything terminated",
+        stopped.clean,
+        format!("still running: {:?}", stopped.still_running),
+    );
+    let _ = state
+        .update_config(|config| config.audio.questions_from = questions_before)
+        .await;
     if let Some(source) = questions_before {
         state.conversation.set_questions_from(source);
     }
@@ -1478,11 +1816,19 @@ async fn run_controls(app: &AppHandle, report: &mut Report) {
     let state = app.state::<AppState>();
     let data = state.paths.data_dir.clone();
     if !state.lifecycle.is_active() {
-        report.check("controls: a run is going", false, "the screen run did not leave the interview running");
+        report.check(
+            "controls: a run is going",
+            false,
+            "the screen run did not leave the interview running",
+        );
         return;
     }
     let turns_before = state.interview.snapshot().turns.len();
-    report.check("controls: the record holds the screen turn", turns_before > 0, format!("{turns_before} turns"));
+    report.check(
+        "controls: the record holds the screen turn",
+        turns_before > 0,
+        format!("{turns_before} turns"),
+    );
 
     // Both overlays shown, then the driver's notepad (another program) in use.
     for kind in [OverlayKind::Ticker, OverlayKind::Answer] {
@@ -1495,9 +1841,9 @@ async fn run_controls(app: &AppHandle, report: &mut Report) {
     let on_top: Vec<(String, bool)> = ["ticker", "answer"]
         .iter()
         .map(|label| {
-            let top = app
-                .get_webview_window(label)
-                .is_some_and(|window| window.is_visible().unwrap_or(false) && window.is_always_on_top().unwrap_or(false));
+            let top = app.get_webview_window(label).is_some_and(|window| {
+                window.is_visible().unwrap_or(false) && window.is_always_on_top().unwrap_or(false)
+            });
             ((*label).to_owned(), top)
         })
         .collect();
@@ -1510,15 +1856,22 @@ async fn run_controls(app: &AppHandle, report: &mut Report) {
     let refused = crate::ipc::clear_run(app.clone(), app.state::<AppState>(), false).await;
     report.check(
         "Clear while running is refused without confirmation",
-        refused.as_ref().is_err_and(|error| error.to_string().contains("still going")) && state.lifecycle.is_active(),
-        refused.err().map(|error| error.to_string()).unwrap_or_else(|| "it cleared".into()),
+        refused
+            .as_ref()
+            .is_err_and(|error| error.to_string().contains("still going"))
+            && state.lifecycle.is_active(),
+        refused
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_else(|| "it cleared".into()),
     );
 
     // The driver clicks the header: ticker off/on, answer off/on, Clear,
     // "Stop and clear", Undo. Watched from here.
     let _ = std::fs::write(data.join("selftest-controls-ui"), b"1");
     let done = data.join("selftest-controls-ui-done");
-    let (mut ticker_hidden, mut ticker_back, mut answer_hidden, mut answer_back) = (false, false, false, false);
+    let (mut ticker_hidden, mut ticker_back, mut answer_hidden, mut answer_back) =
+        (false, false, false, false);
     let (mut cleared_seen, mut stopped_by_clear) = (false, false);
     for _ in 0..900 {
         let visible = |label: &str| {
@@ -1533,15 +1886,24 @@ async fn run_controls(app: &AppHandle, report: &mut Report) {
         let turns = state.interview.snapshot().turns.len();
         if turns == 0 && !state.lifecycle.is_active() {
             cleared_seen = true;
-            stopped_by_clear = state.transcription.transcript().committed_segments().is_empty();
+            stopped_by_clear = state
+                .transcription
+                .transcript()
+                .committed_segments()
+                .is_empty();
         }
         if done.exists() {
             break;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    let driver = std::fs::read_to_string(&done).unwrap_or_else(|_| "the driver did not finish".into());
-    report.check("header: the driver clicked every control", driver.trim() == "ok", driver.trim().to_owned());
+    let driver =
+        std::fs::read_to_string(&done).unwrap_or_else(|_| "the driver did not finish".into());
+    report.check(
+        "header: the driver clicked every control",
+        driver.trim() == "ok",
+        driver.trim().to_owned(),
+    );
     report.check(
         "header: ticker icon hides and shows the ticker",
         ticker_hidden && ticker_back,
@@ -1580,11 +1942,18 @@ async fn run_controls(app: &AppHandle, report: &mut Report) {
         restarted.is_ok() && continued == turns_before,
         format!(
             "{continued} turns {}",
-            restarted.err().map(|error| error.to_string()).unwrap_or_default()
+            restarted
+                .err()
+                .map(|error| error.to_string())
+                .unwrap_or_default()
         ),
     );
     let stopped = crate::ipc::terminate_session(app, EndReason::User).await;
-    report.check("stop: everything terminated", stopped.clean, format!("still running: {:?}", stopped.still_running));
+    report.check(
+        "stop: everything terminated",
+        stopped.clean,
+        format!("still running: {:?}", stopped.still_running),
+    );
     for name in ["selftest-controls-ui", "selftest-controls-ui-done"] {
         let _ = std::fs::remove_file(data.join(name));
     }
@@ -1636,7 +2005,10 @@ async fn run(app: &AppHandle, report: &mut Report) {
     report.check(
         "training started blank",
         started.is_ok(),
-        started.err().map(|error| error.to_string()).unwrap_or_default(),
+        started
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default(),
     );
     report.check(
         "a blank start shows no earlier turn",
@@ -1649,7 +2021,11 @@ async fn run(app: &AppHandle, report: &mut Report) {
     let answered = record
         .turns
         .iter()
-        .filter(|turn| turn.answers.iter().any(|answer| !answer.text.trim().is_empty()))
+        .filter(|turn| {
+            turn.answers
+                .iter()
+                .any(|answer| !answer.text.trim().is_empty())
+        })
         .count();
     report.check(
         "complete questions became turns with answers",
@@ -1657,8 +2033,16 @@ async fn run(app: &AppHandle, report: &mut Report) {
         format!("{} turns, {answered} answered", record.turns.len()),
     );
     let text = all_answers(&record);
-    let leaks: Vec<&str> = LEAKS.iter().copied().filter(|phrase| text.contains(phrase)).collect();
-    report.check("no answer talks about itself", leaks.is_empty(), format!("{leaks:?}"));
+    let leaks: Vec<&str> = LEAKS
+        .iter()
+        .copied()
+        .filter(|phrase| text.contains(phrase))
+        .collect();
+    report.check(
+        "no answer talks about itself",
+        leaks.is_empty(),
+        format!("{leaks:?}"),
+    );
     let identity = record
         .turns
         .iter()
@@ -1675,7 +2059,9 @@ async fn run(app: &AppHandle, report: &mut Report) {
         });
     report.check(
         "the identity question was heard and answered in the candidate's voice",
-        identity.as_ref().is_some_and(|answer| !answer.trim().is_empty()),
+        identity
+            .as_ref()
+            .is_some_and(|answer| !answer.trim().is_empty()),
         identity.unwrap_or_else(|| "no identity turn".to_owned()),
     );
     report.check(
@@ -1688,7 +2074,11 @@ async fn run(app: &AppHandle, report: &mut Report) {
         .iter()
         .map(|turn| turn.question.chars().take(90).collect())
         .collect();
-    report.check("questions heard", !questions.is_empty(), questions.join(" | "));
+    report.check(
+        "questions heard",
+        !questions.is_empty(),
+        questions.join(" | "),
+    );
 
     // --- 2. Stop ends everything, once and for all --------------------------
     let background = state.lifecycle.token();
@@ -1727,7 +2117,10 @@ async fn run(app: &AppHandle, report: &mut Report) {
 
     // --- 3. training memory: continue where it ended ------------------------
     let offered = crate::session::carry::previous_training(&state.paths.sessions_dir);
-    let offered_questions = offered.as_ref().map(|earlier| earlier.summary().questions).unwrap_or_default();
+    let offered_questions = offered
+        .as_ref()
+        .map(|earlier| earlier.summary().questions)
+        .unwrap_or_default();
     report.check(
         "the training just run is offered to continue",
         !offered_questions.is_empty() && offered_questions.len() == record.turns.len(),
@@ -1741,7 +2134,10 @@ async fn run(app: &AppHandle, report: &mut Report) {
     report.check(
         "training continued",
         continued.is_ok(),
-        continued.err().map(|error| error.to_string()).unwrap_or_default(),
+        continued
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default(),
     );
     let restored = state.interview.snapshot().turns.len();
     report.check(
@@ -1751,8 +2147,11 @@ async fn run(app: &AppHandle, report: &mut Report) {
     );
     tokio::time::sleep(Duration::from_secs(CONTINUED_RUN_SECS)).await;
     let later = state.interview.snapshot();
-    let earlier_set: std::collections::HashSet<String> =
-        record.turns.iter().map(|turn| normalised(&turn.question)).collect();
+    let earlier_set: std::collections::HashSet<String> = record
+        .turns
+        .iter()
+        .map(|turn| normalised(&turn.question))
+        .collect();
     let new_questions: Vec<&str> = later
         .turns
         .iter()
@@ -1809,7 +2208,10 @@ async fn run(app: &AppHandle, report: &mut Report) {
     report.check(
         "an interview started for the watchdog case",
         listening.is_ok(),
-        listening.err().map(|error| error.to_string()).unwrap_or_default(),
+        listening
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default(),
     );
     let mut ended = None;
     for _ in 0..100 {

@@ -176,8 +176,10 @@ pub fn awaits_review(content: &str) -> bool {
         let status = line
             .strip_prefix("status:")
             .map(|value| value.trim().trim_matches(['"', '\'']).to_owned());
-        matches!(status.as_deref(), Some("review" | "pending" | "pending-review" | "quarantined"))
-            || (line.starts_with("tags:") && line.contains("review-required"))
+        matches!(
+            status.as_deref(),
+            Some("review" | "pending" | "pending-review" | "quarantined")
+        ) || (line.starts_with("tags:") && line.contains("review-required"))
     })
 }
 
@@ -520,8 +522,12 @@ mod tests {
         let inbox = "---\ntitle: \"Review note\"\nstatus: review\ntags: [\"lizard-llm\", \"review-required\"]\n---\n\n# Review note\n";
         assert!(awaits_review(inbox));
         assert!(awaits_review("---\nstatus: \"pending\"\n---\nbody"));
-        assert!(!awaits_review("---\nstatus: approved\ntags: [\"lizard-llm\"]\n---\n\n# Note\n"));
-        assert!(!awaits_review("# A note without frontmatter\nstatus: review in the body is not frontmatter"));
+        assert!(!awaits_review(
+            "---\nstatus: approved\ntags: [\"lizard-llm\"]\n---\n\n# Note\n"
+        ));
+        assert!(!awaits_review(
+            "# A note without frontmatter\nstatus: review in the body is not frontmatter"
+        ));
     }
 
     #[test]

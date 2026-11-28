@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "title": "Senior Java backend (example)",
+  "role": "Senior Java Engineer",
+  "followUps": true,
+  "questions": [
+    "Tell me about the most complex Java application you have developed.",
+    {
+      "question": "Explain the internal workings of Spring transactions.",
+      "followUps": false
+    },
+    {
+      "question": "How do you handle distributed transactions?",
+      "followUp": ["When would you not use a saga?", "How do you make the steps idempotent?"],
+      "evidence": "Payments platform: saga with transactional outbox across 3 services, Kafka, idempotency keys per payment."
+    },
+    {
+      "question": "What happens when Kafka consumers fail?",
+      "evidence": "Retry topic with backoff, dead-letter topic after 5 attempts, alert on DLQ growth."
+    }
+  ]
+}

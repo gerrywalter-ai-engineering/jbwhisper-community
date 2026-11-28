@@ -216,17 +216,41 @@ mod tests {
     #[test]
     fn interview_questions_land_in_the_kind_an_engineer_would_name() {
         let cases = [
-            ("How did you scale the ingestion pipeline?", TurnKind::Experience),
+            (
+                "How did you scale the ingestion pipeline?",
+                TurnKind::Experience,
+            ),
             ("Tell me about your last project.", TurnKind::Experience),
             ("What is a B-tree?", TurnKind::Knowledge),
-            ("Explain the difference between TCP and UDP.", TurnKind::Knowledge),
-            ("How would you design a rate limiter?", TurnKind::Architecture),
-            ("Design a URL shortener that can scale to a billion links.", TurnKind::Architecture),
-            ("Write a function that reverses a linked list.", TurnKind::Coding),
+            (
+                "Explain the difference between TCP and UDP.",
+                TurnKind::Knowledge,
+            ),
+            (
+                "How would you design a rate limiter?",
+                TurnKind::Architecture,
+            ),
+            (
+                "Design a URL shortener that can scale to a billion links.",
+                TurnKind::Architecture,
+            ),
+            (
+                "Write a function that reverses a linked list.",
+                TurnKind::Coding,
+            ),
             ("Implement an LRU cache in Rust.", TurnKind::Coding),
-            ("Tell me about a time you disagreed with a colleague.", TurnKind::Behavioural),
-            ("How do you handle a missed deadline?", TurnKind::Behavioural),
-            ("What is wrong with the code on the screen?", TurnKind::Screen),
+            (
+                "Tell me about a time you disagreed with a colleague.",
+                TurnKind::Behavioural,
+            ),
+            (
+                "How do you handle a missed deadline?",
+                TurnKind::Behavioural,
+            ),
+            (
+                "What is wrong with the code on the screen?",
+                TurnKind::Screen,
+            ),
             ("Okay.", TurnKind::Other),
             ("", TurnKind::Other),
         ];

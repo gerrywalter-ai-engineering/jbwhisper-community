@@ -15,9 +15,13 @@ mod support;
 
 use std::sync::Arc;
 
-use sb_interviewer_lib::live::ground::{compress_query, excerpt_of, keyword_candidates, strength_of, GroundMode};
+use sb_interviewer_lib::live::ground::{
+    compress_query, excerpt_of, keyword_candidates, strength_of, GroundMode,
+};
 use sb_interviewer_lib::retrieval::kind::classify;
-use sb_interviewer_lib::session::repo::{project, EvidenceRecord, InterviewRepo, SearchRecord, StartRecord};
+use sb_interviewer_lib::session::repo::{
+    project, EvidenceRecord, InterviewRepo, SearchRecord, StartRecord,
+};
 use sb_interviewer_lib::session::store::SessionStore;
 use sb_interviewer_lib::session::workspace::{
     AnswerState, Answerer, Author, Basis, Part, SearchHit, TurnKind,
@@ -46,7 +50,11 @@ fn notes() -> Vec<(String, String)> {
     for folder in std::fs::read_dir(&vault).expect("vault") {
         for file in std::fs::read_dir(folder.expect("folder").path()).expect("files") {
             let file = file.expect("file").path();
-            let relative = file.strip_prefix(&vault).unwrap().to_string_lossy().replace('\\', "/");
+            let relative = file
+                .strip_prefix(&vault)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
             notes.push((relative, std::fs::read_to_string(&file).unwrap()));
         }
     }
@@ -65,19 +73,32 @@ fn answer(
 ) {
     let config = &vault.config;
     let query = compress_query(question);
-    let hits = vault.index.search_text(&query, config.retrieval.fts_candidates).unwrap_or_default();
+    let hits = vault
+        .index
+        .search_text(&query, config.retrieval.fts_candidates)
+        .unwrap_or_default();
     let candidates = keyword_candidates(&hits, config, &query);
     let search = SearchRecord {
         raw: question.to_owned(),
         query,
         mode: "keyword".into(),
         elapsed_ms: 1,
-        hits: candidates.iter().map(|c| SearchHit { id: c.id.clone(), score: c.fused_score }).collect(),
+        hits: candidates
+            .iter()
+            .map(|c| SearchHit {
+                id: c.id.clone(),
+                score: c.fused_score,
+            })
+            .collect(),
         index_revision: "fixture:10".into(),
         from_cache: false,
     };
     let evidence = (!candidates.is_empty()).then(|| EvidenceRecord {
-        strength: strength_of(&candidates, GroundMode::Keyword, config.live.evidence_min_score()),
+        strength: strength_of(
+            &candidates,
+            GroundMode::Keyword,
+            config.live.evidence_min_score(),
+        ),
         excerpts: candidates.iter().map(excerpt_of).collect(),
         index_revision: "fixture:10".into(),
     });
@@ -107,7 +128,11 @@ fn answer(
     });
     assert_eq!(
         meta.basis,
-        if two_part { Basis::Grounded } else { Basis::Live },
+        if two_part {
+            Basis::Grounded
+        } else {
+            Basis::Live
+        },
         "{question}"
     );
     let grounded = "Short answer from the notes.";
@@ -115,24 +140,41 @@ fn answer(
     if two_part {
         repo.delta(version, false, Part::Grounded, grounded);
         repo.delta(version, false, Part::Live, live);
-        repo.finished(version, false, AnswerState::Done, grounded, live, None, 120, 900);
+        repo.finished(
+            version,
+            false,
+            AnswerState::Done,
+            grounded,
+            live,
+            None,
+            120,
+            900,
+        );
     } else {
         repo.delta(version, false, Part::Live, live);
         repo.finished(version, false, AnswerState::Done, live, "", None, 120, 900);
     }
     if kind == TurnKind::Architecture {
-        repo.diagram(version, "system_architecture", "flowchart", "flowchart LR\nA-->B", true);
+        repo.diagram(
+            version,
+            "system_architecture",
+            "flowchart",
+            "flowchart LR\nA-->B",
+            true,
+        );
     }
 }
 
 #[tokio::test]
 async fn every_answerer_produces_a_complete_honest_record() {
-    let set: EvalSet = serde_json::from_str(
-        &std::fs::read_to_string(eval_dir().join("questions.json")).unwrap(),
-    )
-    .unwrap();
+    let set: EvalSet =
+        serde_json::from_str(&std::fs::read_to_string(eval_dir().join("questions.json")).unwrap())
+            .unwrap();
     let owned = notes();
-    let borrowed: Vec<(&str, &str)> = owned.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+    let borrowed: Vec<(&str, &str)> = owned
+        .iter()
+        .map(|(p, t)| (p.as_str(), t.as_str()))
+        .collect();
     let Some(vault) = support::Vault::with_notes(&borrowed).await else {
         return;
     };
@@ -157,7 +199,11 @@ async fn every_answerer_produces_a_complete_honest_record() {
         let cell = index * cells.len() / questions.len();
         let author = cells[cell];
         if index > 0 && cell != (index - 1) * cells.len() / questions.len() {
-            repo.set_answerer(if author == Author::Classic { Answerer::Classic } else { Answerer::Agent02 });
+            repo.set_answerer(if author == Author::Classic {
+                Answerer::Classic
+            } else {
+                Answerer::Agent02
+            });
         }
         if index == 10 {
             repo.set_switch("notesFirst", "off");
@@ -182,7 +228,10 @@ async fn every_answerer_produces_a_complete_honest_record() {
 
     // §9.11 — every committed question has a recorded vault search.
     assert_eq!(state.turns.len(), questions.len());
-    assert!(state.turns.iter().all(|turn| !turn.searches.is_empty()), "a turn without a search");
+    assert!(
+        state.turns.iter().all(|turn| !turn.searches.is_empty()),
+        "a turn without a search"
+    );
 
     // §9.12 — every grounded part resolves to stored evidence that is in the
     // vault at the recorded path; nothing is grounded without it.
@@ -191,31 +240,60 @@ async fn every_answerer_produces_a_complete_honest_record() {
         for answer in &turn.answers {
             if answer.basis == Basis::Grounded {
                 grounded += 1;
-                assert!(!answer.evidence.is_empty(), "grounded without evidence: {}", turn.question);
+                assert!(
+                    !answer.evidence.is_empty(),
+                    "grounded without evidence: {}",
+                    turn.question
+                );
                 for id in &answer.evidence {
                     let excerpt = state.excerpts.get(id).expect("the excerpt is stored");
-                    let (_, note) = owned.iter().find(|(path, _)| *path == excerpt.path).expect("the note exists");
-                    let probe: String = excerpt.text.split_whitespace().take(6).collect::<Vec<_>>().join(" ");
+                    let (_, note) = owned
+                        .iter()
+                        .find(|(path, _)| *path == excerpt.path)
+                        .expect("the note exists");
+                    let probe: String = excerpt
+                        .text
+                        .split_whitespace()
+                        .take(6)
+                        .collect::<Vec<_>>()
+                        .join(" ");
                     let flat = note.split_whitespace().collect::<Vec<_>>().join(" ");
-                    assert!(flat.contains(&probe), "excerpt not in {}: {probe}", excerpt.path);
+                    assert!(
+                        flat.contains(&probe),
+                        "excerpt not in {}: {probe}",
+                        excerpt.path
+                    );
                 }
             }
             assert_eq!(answer.state, AnswerState::Done);
         }
     }
-    assert!(grounded >= 20, "only {grounded} grounded answers on a vault built for them");
+    assert!(
+        grounded >= 20,
+        "only {grounded} grounded answers on a vault built for them"
+    );
 
     // §9.14 — Agent 02 answered in both of its cells, one author per turn.
     let agent02 = state
         .turns
         .iter()
-        .filter(|turn| turn.answers.iter().all(|answer| answer.author == Author::Agent02))
+        .filter(|turn| {
+            turn.answers
+                .iter()
+                .all(|answer| answer.author == Author::Agent02)
+        })
         .count();
-    assert!(agent02 >= questions.len() / 2, "Agent 02 answered {agent02} turns");
-    assert!(state
-        .turns
+    assert!(
+        agent02 >= questions.len() / 2,
+        "Agent 02 answered {agent02} turns"
+    );
+    assert!(state.turns.iter().all(|turn| turn
+        .answers
         .iter()
-        .all(|turn| turn.answers.iter().map(|answer| answer.author).collect::<std::collections::HashSet<_>>().len() == 1));
+        .map(|answer| answer.author)
+        .collect::<std::collections::HashSet<_>>()
+        .len()
+        == 1));
 
     // §9.4 — architecture turns carry their diagram.
     assert!(state
@@ -225,13 +303,19 @@ async fn every_answerer_produces_a_complete_honest_record() {
         .all(|turn| turn.answers.iter().any(|answer| answer.diagram.is_some())));
 
     // The switch changes are on the record, in order.
-    assert!(state.switch_changes.len() >= 9, "{:?}", state.switch_changes);
+    assert!(
+        state.switch_changes.len() >= 9,
+        "{:?}",
+        state.switch_changes
+    );
 
     // §9.13 — a repeated question costs no search and no model call.
     let first = &state.turns[0];
     let ids = first.answers[0].evidence.clone();
     if !ids.is_empty() {
-        let cached = repo.cached_grounded(&first.question, &ids).expect("served from the interview");
+        let cached = repo
+            .cached_grounded(&first.question, &ids)
+            .expect("served from the interview");
         assert_eq!(cached.turn_id, first.turn_id);
     }
 
@@ -262,7 +346,10 @@ async fn every_answerer_produces_a_complete_honest_record() {
                         }
                     }
                 }
-                panic!("{key} differs: live {} replay {}", live_json[key], replay_json[key]);
+                panic!(
+                    "{key} differs: live {} replay {}",
+                    live_json[key], replay_json[key]
+                );
             }
         }
     }

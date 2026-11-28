@@ -639,7 +639,10 @@ impl InterviewState {
             }
             WorkspaceEvent::AnswerMoved { version, from, to } => {
                 let moved = self.turn_mut(*from).and_then(|turn| {
-                    let index = turn.answers.iter().position(|answer| answer.version == *version)?;
+                    let index = turn
+                        .answers
+                        .iter()
+                        .position(|answer| answer.version == *version)?;
                     Some(turn.answers.remove(index))
                 });
                 self.versions.insert(*version, *to);
@@ -1126,11 +1129,23 @@ mod tests {
         assert!(!off.two_part(true));
 
         // Diagrams: off / auto / always.
-        assert_eq!(off.diagram_policy(TurnKind::Architecture), DiagramPolicy::Skip);
-        assert_eq!(on.diagram_policy(TurnKind::Architecture), DiagramPolicy::Required);
-        assert_eq!(on.diagram_policy(TurnKind::Experience), DiagramPolicy::Optional);
+        assert_eq!(
+            off.diagram_policy(TurnKind::Architecture),
+            DiagramPolicy::Skip
+        );
+        assert_eq!(
+            on.diagram_policy(TurnKind::Architecture),
+            DiagramPolicy::Required
+        );
+        assert_eq!(
+            on.diagram_policy(TurnKind::Experience),
+            DiagramPolicy::Optional
+        );
         let always = on.with("diagrams", "always").unwrap();
-        assert_eq!(always.diagram_policy(TurnKind::Behavioural), DiagramPolicy::Required);
+        assert_eq!(
+            always.diagram_policy(TurnKind::Behavioural),
+            DiagramPolicy::Required
+        );
 
         // Coding + tests.
         assert!(on.staff_coding(TurnKind::Coding));
@@ -1139,7 +1154,10 @@ mod tests {
 
         // Screens join question.
         assert!(on.screen_joins(30_000, 120_000));
-        assert!(!on.screen_joins(121_000, 120_000), "a stale turn is not joined");
+        assert!(
+            !on.screen_joins(121_000, 120_000),
+            "a stale turn is not joined"
+        );
         assert!(!off.screen_joins(1_000, 120_000));
     }
 

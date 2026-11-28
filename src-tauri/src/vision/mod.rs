@@ -16,8 +16,8 @@
 
 pub mod analysis;
 pub mod ask;
-pub mod binding;
 pub mod attachment;
+pub mod binding;
 pub mod cache;
 pub mod capture;
 pub mod displays;

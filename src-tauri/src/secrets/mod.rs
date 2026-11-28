@@ -65,7 +65,10 @@ pub struct HostedRoute {
 
 impl fmt::Debug for HostedRoute {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("HostedRoute").field("base", &self.base).field("token", &"<in memory>").finish()
+        f.debug_struct("HostedRoute")
+            .field("base", &self.base)
+            .field("token", &"<in memory>")
+            .finish()
     }
 }
 
@@ -306,7 +309,13 @@ impl SecretStore {
             // and meters them. Nothing on this machine can take that decision
             // away from the server — not a key in the vault, not one in `.env`.
             if let (Some(route), true) = (hosted.as_ref(), Self::via_gateway(*provider)) {
-                resolved.insert(*provider, Credential { value: route.token.clone(), source: SecretSource::Hosted });
+                resolved.insert(
+                    *provider,
+                    Credential {
+                        value: route.token.clone(),
+                        source: SecretSource::Hosted,
+                    },
+                );
                 continue;
             }
             let personal = own_allowed.then(|| own.get(provider)).flatten();
@@ -566,8 +575,17 @@ impl SecretStore {
             .get(&provider)
             .is_some_and(|credential| credential.source == SecretSource::Hosted);
         if routed {
-            if let Some(route) = self.hosted.read().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref() {
-                return format!("{}/jbw/ai/{}/v1", route.base.trim_end_matches('/'), provider.as_str());
+            if let Some(route) = self
+                .hosted
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_ref()
+            {
+                return format!(
+                    "{}/jbw/ai/{}/v1",
+                    route.base.trim_end_matches('/'),
+                    provider.as_str()
+                );
             }
         }
         self.base_urls
@@ -585,7 +603,10 @@ impl SecretStore {
     /// or stop doing so (`None`, on sign-out). Re-resolves only on a change.
     pub fn set_hosted(&self, route: Option<HostedRoute>) {
         {
-            let mut held = self.hosted.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut held = self
+                .hosted
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let same = match (&*held, &route) {
                 (Some(a), Some(b)) => a.token == b.token && a.base == b.base,
                 (None, None) => true,
@@ -600,7 +621,10 @@ impl SecretStore {
     }
 
     pub fn is_hosted(&self) -> bool {
-        self.hosted.read().unwrap_or_else(std::sync::PoisonError::into_inner).is_some()
+        self.hosted
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_some()
     }
 
     /// Whether this provider can be used.
@@ -686,26 +710,53 @@ mod tests {
     /// URL follows the credential. Local providers never do.
     #[test]
     fn a_signed_in_account_routes_cloud_calls_through_the_gateway() {
-        let store = SecretStore::from_pairs([(Provider::OpenAi, "sk-env-key-abcdefghijk".to_owned())]);
+        let store =
+            SecretStore::from_pairs([(Provider::OpenAi, "sk-env-key-abcdefghijk".to_owned())]);
         store.set_own_key_for_test(Provider::OpenRouter, "sk-or-own-key-abcdefghijk");
         store.set_own_key_allowed(true);
         store.set_prefers_own_keys(true);
 
-        store.set_hosted(Some(HostedRoute { token: "access-token-123456".to_owned(), base: "https://jb.example/jb-auth/".to_owned() }));
+        store.set_hosted(Some(HostedRoute {
+            token: "access-token-123456".to_owned(),
+            base: "https://jb.example/jb-auth/".to_owned(),
+        }));
         for provider in [Provider::OpenAi, Provider::OpenRouter] {
-            assert_eq!(store.api_key(provider).expect("a key"), "access-token-123456");
-            assert_eq!(store.base_url(provider), format!("https://jb.example/jb-auth/jbw/ai/{}/v1", provider.as_str()));
+            assert_eq!(
+                store.api_key(provider).expect("a key"),
+                "access-token-123456"
+            );
+            assert_eq!(
+                store.base_url(provider),
+                format!("https://jb.example/jb-auth/jbw/ai/{}/v1", provider.as_str())
+            );
         }
-        assert_eq!(store.base_url(Provider::Ollama), Provider::Ollama.default_base_url());
+        assert_eq!(
+            store.base_url(Provider::Ollama),
+            Provider::Ollama.default_base_url()
+        );
         let status = store.status();
-        assert!(status.iter().filter(|s| SecretStore::via_gateway(s.provider)).all(|s| s.source == Some(SecretSource::Hosted)));
-        assert!(!serde_json::to_string(&status).unwrap().contains("access-token-123456"));
-        assert_eq!(store.redact("Bearer access-token-123456"), "Bearer [redacted]");
+        assert!(status
+            .iter()
+            .filter(|s| SecretStore::via_gateway(s.provider))
+            .all(|s| s.source == Some(SecretSource::Hosted)));
+        assert!(!serde_json::to_string(&status)
+            .unwrap()
+            .contains("access-token-123456"));
+        assert_eq!(
+            store.redact("Bearer access-token-123456"),
+            "Bearer [redacted]"
+        );
 
         // Signing out puts everything back the way it was.
         store.set_hosted(None);
-        assert_eq!(store.api_key(Provider::OpenAi).expect("a key"), "sk-env-key-abcdefghijk");
-        assert_eq!(store.base_url(Provider::OpenAi), "https://api.openai.com/v1");
+        assert_eq!(
+            store.api_key(Provider::OpenAi).expect("a key"),
+            "sk-env-key-abcdefghijk"
+        );
+        assert_eq!(
+            store.base_url(Provider::OpenAi),
+            "https://api.openai.com/v1"
+        );
     }
 
     #[test]

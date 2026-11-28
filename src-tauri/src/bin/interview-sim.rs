@@ -406,7 +406,10 @@ fn run_live_test(args: &[String]) -> Result<(), String> {
         );
         play(file, device)?;
         if index + 1 == files.len() {
-            println!("[{:>3}s] last question played; waiting for its answer", elapsed_s(started));
+            println!(
+                "[{:>3}s] last question played; waiting for its answer",
+                elapsed_s(started)
+            );
         }
         // The question after an interruption is played straight after it.
         let next_interrupts = files.get(index + 1).is_some_and(|next| {
@@ -439,7 +442,11 @@ fn run_live_test(args: &[String]) -> Result<(), String> {
         println!(
             "[{:>3}s] {}",
             elapsed_s(started),
-            if answered { "answered" } else { "no answer within 90 s; going on" }
+            if answered {
+                "answered"
+            } else {
+                "no answer within 90 s; going on"
+            }
         );
     }
     println!("[{:>3}s] live test done", elapsed_s(started));
@@ -463,7 +470,10 @@ fn records_since(sessions: &Path, since: std::time::SystemTime) -> Vec<PathBuf> 
                         .is_ok_and(|modified| modified >= since)
                 })
                 .map(|entry| entry.path())
-                .filter(|path| path.extension().is_some_and(|extension| extension == "jsonl"))
+                .filter(|path| {
+                    path.extension()
+                        .is_some_and(|extension| extension == "jsonl")
+                })
                 .collect()
         })
         .unwrap_or_default()

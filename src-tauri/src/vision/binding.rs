@@ -170,7 +170,10 @@ mod tests {
         };
         assert!(matches!(
             bind(screenshot(false), Some((7, 1_000)), off),
-            Binding::New { kind: TurnKind::Screen, .. }
+            Binding::New {
+                kind: TurnKind::Screen,
+                ..
+            }
         ));
     }
 
@@ -178,7 +181,10 @@ mod tests {
     fn a_stale_turn_is_not_joined() {
         assert!(matches!(
             bind(screenshot(false), Some((7, ACTIVE_TURN_MS + 1)), ON),
-            Binding::New { kind: TurnKind::Screen, .. }
+            Binding::New {
+                kind: TurnKind::Screen,
+                ..
+            }
         ));
         assert!(matches!(
             bind(screenshot(false), None, ON),
@@ -194,14 +200,22 @@ mod tests {
             is_new_task: false,
         };
         assert_eq!(
-            bind(typed("How would you design a rate limiter?"), Some((3, 1_000)), ON),
+            bind(
+                typed("How would you design a rate limiter?"),
+                Some((3, 1_000)),
+                ON
+            ),
             Binding::New {
                 kind: TurnKind::Architecture,
                 origin: TurnOrigin::Typed
             }
         );
         assert_eq!(
-            bind(typed("+ and how would you test it?"), Some((3, 500_000)), ON),
+            bind(
+                typed("+ and how would you test it?"),
+                Some((3, 500_000)),
+                ON
+            ),
             Binding::Join {
                 turn_id: 3,
                 origin: TurnOrigin::FollowUp
@@ -212,7 +226,10 @@ mod tests {
             bind(typed("+ and how would you test it?"), None, ON),
             Binding::New { .. }
         ));
-        assert!(matches!(bind(typed("+"), Some((3, 0)), ON), Binding::New { .. }));
+        assert!(matches!(
+            bind(typed("+"), Some((3, 0)), ON),
+            Binding::New { .. }
+        ));
     }
 
     #[test]
@@ -222,7 +239,10 @@ mod tests {
         });
         let mut jpeg = Vec::new();
         image::DynamicImage::ImageRgb8(image)
-            .write_to(&mut std::io::Cursor::new(&mut jpeg), image::ImageFormat::Jpeg)
+            .write_to(
+                &mut std::io::Cursor::new(&mut jpeg),
+                image::ImageFormat::Jpeg,
+            )
             .expect("encoded");
 
         let url = thumbnail(&jpeg);

@@ -190,7 +190,9 @@ impl Lifecycle {
 
     /// Something happened in the session: speech, a transcript, an answer.
     pub fn touch(&self) {
-        self.shared.activity_ms.store(self.now_ms(), Ordering::SeqCst);
+        self.shared
+            .activity_ms
+            .store(self.now_ms(), Ordering::SeqCst);
     }
 
     /// How the last session ended.
@@ -297,7 +299,10 @@ mod tests {
 
         // A new interview starts while the old task is still in flight.
         life.begin();
-        assert!(!late.live(), "the old session's task stays dead in the new one");
+        assert!(
+            !late.live(),
+            "the old session's task stays dead in the new one"
+        );
         assert!(life.token().live());
         assert!(life.is_active(), "and it did not end the new session");
     }
@@ -331,7 +336,10 @@ mod tests {
         let ask = life.token();
         life.begin();
         life.invalidate(EndReason::User);
-        assert!(ask.live(), "a typed ask outside an interview belongs to none");
+        assert!(
+            ask.live(),
+            "a typed ask outside an interview belongs to none"
+        );
     }
 
     #[test]

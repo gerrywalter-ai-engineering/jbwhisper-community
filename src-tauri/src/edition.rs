@@ -160,7 +160,9 @@ pub struct CommunityStatus {
 
 /// The Community Edition's status: which keys are saved, whether the avatar is unlocked.
 #[tauri::command]
-pub async fn community_status(state: tauri::State<'_, crate::state::AppState>) -> Result<CommunityStatus> {
+pub async fn community_status(
+    state: tauri::State<'_, crate::state::AppState>,
+) -> Result<CommunityStatus> {
     use crate::config::Provider;
     Ok(CommunityStatus {
         community: COMMUNITY,
@@ -183,7 +185,9 @@ pub async fn set_kaggle_token(
         return Err(AppError::validation("that Kaggle token is empty"));
     }
     if token.len() > 4096 || token.chars().any(char::is_whitespace) {
-        return Err(AppError::validation("that does not look like a Kaggle API token"));
+        return Err(AppError::validation(
+            "that does not look like a Kaggle API token",
+        ));
     }
     vault::store_at(&kaggle_target(), token)?;
     state.entitlements.refresh_local(Some(&app));
@@ -210,12 +214,26 @@ mod tests {
     #[test]
     fn pro_features_are_locked_and_practice_is_open() {
         let snap = snapshot();
-        let allowed = |id: &str| snap["permissions"][id]["allowed"].as_bool().unwrap_or(false);
-        for id in ["training.use", "training.history", "phone.connect", "avatar.cloud"] {
+        let allowed = |id: &str| {
+            snap["permissions"][id]["allowed"]
+                .as_bool()
+                .unwrap_or(false)
+        };
+        for id in [
+            "training.use",
+            "training.history",
+            "phone.connect",
+            "avatar.cloud",
+        ] {
             assert!(!allowed(id), "{id} is a Pro feature");
             assert_eq!(snap["permissions"][id]["reason"], DENY_CODE);
         }
-        for id in ["app.access", "interview.live", "interview.ai_assistant", "api_key.manage"] {
+        for id in [
+            "app.access",
+            "interview.live",
+            "interview.ai_assistant",
+            "api_key.manage",
+        ] {
             assert!(allowed(id), "{id} is part of the Community Edition");
         }
         assert_eq!(snap["effectivePlan"], "community");

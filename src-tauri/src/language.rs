@@ -41,19 +41,73 @@ impl Lang {
 }
 
 const GERMAN: &[&str] = &[
-    "der", "die", "das", "und", "ist", "nicht", "sie", "ich", "wie", "was", "warum", "wann",
-    "mit", "für", "ein", "eine", "einen", "haben", "habe", "werden", "würden", "wir", "zu", "auf",
-    "den", "dem", "des", "ihnen", "ihr", "ihre", "können", "welche", "welchen", "wenn", "auch",
-    "oder", "aber", "bei", "von", "sich", "noch", "schon", "erzählen", "erklären", "beschreiben",
-    "gehen", "um", "dass", "mir", "uns", "sind", "wird", "kann", "im", "zum", "zur", "über",
-    "jemals", "sollte", "würde",
+    "der",
+    "die",
+    "das",
+    "und",
+    "ist",
+    "nicht",
+    "sie",
+    "ich",
+    "wie",
+    "was",
+    "warum",
+    "wann",
+    "mit",
+    "für",
+    "ein",
+    "eine",
+    "einen",
+    "haben",
+    "habe",
+    "werden",
+    "würden",
+    "wir",
+    "zu",
+    "auf",
+    "den",
+    "dem",
+    "des",
+    "ihnen",
+    "ihr",
+    "ihre",
+    "können",
+    "welche",
+    "welchen",
+    "wenn",
+    "auch",
+    "oder",
+    "aber",
+    "bei",
+    "von",
+    "sich",
+    "noch",
+    "schon",
+    "erzählen",
+    "erklären",
+    "beschreiben",
+    "gehen",
+    "um",
+    "dass",
+    "mir",
+    "uns",
+    "sind",
+    "wird",
+    "kann",
+    "im",
+    "zum",
+    "zur",
+    "über",
+    "jemals",
+    "sollte",
+    "würde",
 ];
 
 const ENGLISH: &[&str] = &[
     "the", "and", "is", "not", "you", "your", "what", "why", "when", "how", "with", "for", "a",
-    "an", "have", "would", "we", "to", "on", "of", "which", "if", "also", "or", "but", "at", "from",
-    "about", "tell", "explain", "describe", "do", "does", "did", "are", "can", "could", "me",
-    "that", "this", "it", "in", "ever", "should",
+    "an", "have", "would", "we", "to", "on", "of", "which", "if", "also", "or", "but", "at",
+    "from", "about", "tell", "explain", "describe", "do", "does", "did", "are", "can", "could",
+    "me", "that", "this", "it", "in", "ever", "should",
 ];
 
 /// The language of `text`, when there are enough words to tell.
@@ -67,7 +121,11 @@ pub fn detect(text: &str) -> Option<Lang> {
         return None;
     }
     let german = words.iter().filter(|word| GERMAN.contains(word)).count()
-        + lower.chars().filter(|c| matches!(c, 'ä' | 'ö' | 'ü' | 'ß')).count().min(3);
+        + lower
+            .chars()
+            .filter(|c| matches!(c, 'ä' | 'ö' | 'ü' | 'ß'))
+            .count()
+            .min(3);
     let english = words.iter().filter(|word| ENGLISH.contains(word)).count();
     if german >= 2 && german > english {
         Some(Lang::German)
@@ -199,7 +257,9 @@ fn interviewer_switch(lang: Option<Lang>) -> String {
     let language = match lang {
         Some(lang) => {
             let name = lang.name();
-            format!("From your next question on, ask every question and follow-up directly in {name}.")
+            format!(
+                "From your next question on, ask every question and follow-up directly in {name}."
+            )
         }
         None => "From your next question on, ask each question in the language it is written in \
                  your plan."
@@ -237,18 +297,38 @@ mod tests {
 
     #[test]
     fn german_and_english_questions_are_told_apart() {
-        assert_eq!(detect("Erzählen Sie mir von der komplexesten Java-Anwendung, die Sie entwickelt haben."), Some(Lang::German));
-        assert_eq!(detect("Wie gehen Sie mit verteilten Transaktionen um?"), Some(Lang::German));
-        assert_eq!(detect("Tell me about the most complex Java application you have developed."), Some(Lang::English));
-        assert_eq!(detect("What happens when Kafka consumers fail?"), Some(Lang::English));
+        assert_eq!(
+            detect(
+                "Erzählen Sie mir von der komplexesten Java-Anwendung, die Sie entwickelt haben."
+            ),
+            Some(Lang::German)
+        );
+        assert_eq!(
+            detect("Wie gehen Sie mit verteilten Transaktionen um?"),
+            Some(Lang::German)
+        );
+        assert_eq!(
+            detect("Tell me about the most complex Java application you have developed."),
+            Some(Lang::English)
+        );
+        assert_eq!(
+            detect("What happens when Kafka consumers fail?"),
+            Some(Lang::English)
+        );
         assert_eq!(detect("Kafka?"), None);
     }
 
     #[test]
     fn the_language_follows_the_latest_clear_question() {
         let current = Current::default();
-        assert_eq!(current.follow("Tell me about your last project, please."), Some(Lang::English));
-        assert_eq!(current.follow("Wie entwerfen Sie eine hochverfügbare Architektur?"), Some(Lang::German));
+        assert_eq!(
+            current.follow("Tell me about your last project, please."),
+            Some(Lang::English)
+        );
+        assert_eq!(
+            current.follow("Wie entwerfen Sie eine hochverfügbare Architektur?"),
+            Some(Lang::German)
+        );
         // Too short to tell: the language stays.
         assert_eq!(current.follow("Okay."), Some(Lang::German));
         assert!(answer_rule(Lang::German).contains("directly in German"));

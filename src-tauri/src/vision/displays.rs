@@ -113,15 +113,15 @@ fn positions(ordered: &[&MonitorDescriptor]) -> Vec<Option<&'static str>> {
     if count < 2 {
         return vec![None; count];
     }
-    let in_a_row = ordered.windows(2).all(|pair| {
-        pair[0].x + i32::try_from(pair[0].width).unwrap_or(i32::MAX) <= pair[1].x
-    });
+    let in_a_row = ordered
+        .windows(2)
+        .all(|pair| pair[0].x + i32::try_from(pair[0].width).unwrap_or(i32::MAX) <= pair[1].x);
     let in_a_column = !in_a_row && {
         let mut by_y = ordered.to_vec();
         by_y.sort_by_key(|monitor| monitor.y);
-        by_y.windows(2).all(|pair| {
-            pair[0].y + i32::try_from(pair[0].height).unwrap_or(i32::MAX) <= pair[1].y
-        }) && ordered.windows(2).all(|pair| pair[0].y <= pair[1].y)
+        by_y.windows(2)
+            .all(|pair| pair[0].y + i32::try_from(pair[0].height).unwrap_or(i32::MAX) <= pair[1].y)
+            && ordered.windows(2).all(|pair| pair[0].y <= pair[1].y)
     };
     let (first, middle, last) = if in_a_row {
         ("left", "middle", "right")
@@ -248,7 +248,14 @@ pub fn capture_all() -> Result<Vec<CapturedPlannedScreen>> {
 mod tests {
     use super::*;
 
-    fn monitor(name: &str, x: i32, y: i32, width: u32, height: u32, primary: bool) -> MonitorDescriptor {
+    fn monitor(
+        name: &str,
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+        primary: bool,
+    ) -> MonitorDescriptor {
         MonitorDescriptor {
             name: name.into(),
             x,
@@ -342,7 +349,10 @@ mod tests {
         let plan = plan_screens(&monitors).expect("planned");
 
         assert_eq!(plan.len(), MAX_SCREENS);
-        assert!(plan.iter().any(|screen| screen.primary), "the primary survived the cap");
+        assert!(
+            plan.iter().any(|screen| screen.primary),
+            "the primary survived the cap"
+        );
         let labels: Vec<_> = plan.iter().map(|screen| screen.label.as_str()).collect();
         assert_eq!(labels, ["screen 01", "screen 02", "screen 03", "screen 04"]);
     }

@@ -20,13 +20,13 @@ use tauri::{AppHandle, Manager as _};
 
 use crate::answer::supervisor::RunCancellation;
 use crate::answer::workspace::{self, Announce, PartSplitter};
-use crate::session::workspace::Part;
 use crate::config::{AppConfig, ModelRole, Provider};
 use crate::context::ContextPackage;
 use crate::error::{AppError, Result};
 use crate::privacy::{Inspector, Outbound, Outcome};
 use crate::retrieval::AnswerMode;
 use crate::secrets::SecretStore;
+use crate::session::workspace::Part;
 use crate::state::AppState;
 
 /// A fragment of a streaming answer.
@@ -982,9 +982,7 @@ impl<'a> Generation<'a> {
     /// Whether this generation really writes two parts: asked to, and using
     /// the prompt that says how.
     pub(crate) const fn splits_parts(&self) -> bool {
-        self.two_part
-            && self.messages.is_none()
-            && matches!(self.variant, AnswerVariant::Original)
+        self.two_part && self.messages.is_none() && matches!(self.variant, AnswerVariant::Original)
     }
 
     #[must_use]
@@ -1173,11 +1171,17 @@ mod tests {
         let package = crate::context::ContextBuilder::new("Design it", AnswerMode::Hybrid, 2_000)
             .with_vault_evidence(&[note])
             .build();
-        assert!(package.has_personal_evidence(), "the box shows it as grounded");
+        assert!(
+            package.has_personal_evidence(),
+            "the box shows it as grounded"
+        );
         let written = Generation::new(&package, 1);
         assert!(requires_citations(&package, written.cite_sources));
         let spoken = Generation::new(&package, 1).spoken();
-        assert!(!requires_citations(&package, spoken.cite_sources), "it streams");
+        assert!(
+            !requires_citations(&package, spoken.cite_sources),
+            "it streams"
+        );
     }
 
     #[test]

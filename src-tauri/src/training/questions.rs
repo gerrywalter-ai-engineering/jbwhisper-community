@@ -319,7 +319,11 @@ pub async fn generate(
              role would ask."
         ));
     }
-    if let Some(job) = request.job_brief.map(str::trim).filter(|job| !job.is_empty()) {
+    if let Some(job) = request
+        .job_brief
+        .map(str::trim)
+        .filter(|job| !job.is_empty())
+    {
         brief.push(format!(
             "This session prepares the candidate for one real job. Ask what the recruiter or hiring \
              manager for it would ask, leaning on the areas and pressure points below. Everything in \

@@ -21,7 +21,9 @@ mod support;
 
 use std::time::Instant;
 
-use sb_interviewer_lib::live::ground::{compress_query, keyword_candidates, strength_of, GroundMode};
+use sb_interviewer_lib::live::ground::{
+    compress_query, keyword_candidates, strength_of, GroundMode,
+};
 use sb_interviewer_lib::retrieval::kind::classify;
 use sb_interviewer_lib::session::workspace::{Strength, TurnKind};
 use serde::Deserialize;
@@ -89,7 +91,10 @@ fn the_eval_set_is_complete() {
     assert_eq!(set.coding.len(), 10);
     assert_eq!(notes.len(), 10);
     for question in &set.vault {
-        let note = question.note.as_deref().expect("a vault question names its note");
+        let note = question
+            .note
+            .as_deref()
+            .expect("a vault question names its note");
         assert!(
             notes.iter().any(|(path, _)| path == note),
             "{note} is not in the fixture vault"
@@ -120,7 +125,12 @@ fn the_local_classifier_names_the_kind() {
         })
         .collect();
     let accuracy = 1.0 - misses.len() as f64 / all.len() as f64;
-    println!("kind accuracy {:.1} % ({} of {})", accuracy * 100.0, all.len() - misses.len(), all.len());
+    println!(
+        "kind accuracy {:.1} % ({} of {})",
+        accuracy * 100.0,
+        all.len() - misses.len(),
+        all.len()
+    );
     for miss in &misses {
         println!("  miss: {miss}");
     }
@@ -163,7 +173,10 @@ async fn vault_questions_find_their_note_first_and_general_ones_find_none() {
         if top == Some(expected) {
             first += 1;
         } else {
-            println!("  wrong note: {:?} → {top:?}, expected {expected}", question.q);
+            println!(
+                "  wrong note: {:?} → {top:?}, expected {expected}",
+                question.q
+            );
         }
         if !candidates.is_empty()
             && strength_of(&candidates, GroundMode::Keyword, min_score) == Strength::Strong
@@ -179,7 +192,10 @@ async fn vault_questions_find_their_note_first_and_general_ones_find_none() {
         first_rate * 100.0
     );
     assert!(first_rate >= 0.9, "correct note first only {first_rate:.2}");
-    assert!(p95 <= 900.0, "keyword grounding p95 {p95:.1} ms is over the budget");
+    assert!(
+        p95 <= 900.0,
+        "keyword grounding p95 {p95:.1} ms is over the budget"
+    );
 
     // General knowledge: nobody's notes.
     let grounded: Vec<String> = set
@@ -197,5 +213,8 @@ async fn vault_questions_find_their_note_first_and_general_ones_find_none() {
     for line in &grounded {
         println!("  grounded anyway: {line}");
     }
-    assert!(clean >= 0.8, "general questions grounded in notes: {grounded:#?}");
+    assert!(
+        clean >= 0.8,
+        "general questions grounded in notes: {grounded:#?}"
+    );
 }

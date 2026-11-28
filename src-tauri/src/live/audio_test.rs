@@ -48,7 +48,14 @@ pub struct Progress {
 fn tell(app: &AppHandle, stage: &'static str, text: impl Into<String>, passed: Option<bool>) {
     let text = text.into();
     tracing::info!(target: "live", stage, %text, "audio test");
-    let _ = app.emit(EVENT, Progress { stage, text, passed });
+    let _ = app.emit(
+        EVENT,
+        Progress {
+            stage,
+            text,
+            passed,
+        },
+    );
 }
 
 /// Start the test in the background (once at a time).
@@ -75,19 +82,36 @@ async fn run(app: &AppHandle) {
             .map(|question| question.trim().to_owned())
             .filter(|question| !question.is_empty())
             .collect();
-        if set.is_empty() { default_questions() } else { set }
+        if set.is_empty() {
+            default_questions()
+        } else {
+            set
+        }
     };
     let pause = Duration::from_secs(u64::from(config.live.avatar.test_pause_secs.clamp(5, 120)));
 
     // The recordings first (seconds), so nothing waits for them later.
-    tell(app, "preparing", format!("recording {} test questions with the Windows voices", questions.len()), None);
+    tell(
+        app,
+        "preparing",
+        format!(
+            "recording {} test questions with the Windows voices",
+            questions.len()
+        ),
+        None,
+    );
     let folder = state.paths.data_dir.join("avatar").join("test-questions");
     let mut recordings = Vec::new();
     for question in &questions {
         match record(&folder, question).await {
             Ok(path) => recordings.push((question.clone(), path)),
             Err(error) => {
-                tell(app, "failed", format!("could not record \"{question}\": {error}"), Some(false));
+                tell(
+                    app,
+                    "failed",
+                    format!("could not record \"{question}\": {error}"),
+                    Some(false),
+                );
                 return;
             }
         }
@@ -95,7 +119,12 @@ async fn run(app: &AppHandle) {
 
     // The interview, then the worker fully ready: its address, and the avatar
     // window connected with video.
-    tell(app, "waiting", "waiting for the interview and the avatar worker to be fully ready", None);
+    tell(
+        app,
+        "waiting",
+        "waiting for the interview and the avatar worker to be fully ready",
+        None,
+    );
     let waited = Instant::now();
     loop {
         let interview = state.live.interview_running() && crate::avatar::is_active();
@@ -123,7 +152,9 @@ async fn run(app: &AppHandle) {
     tokio::time::sleep(Duration::from_secs(3)).await;
     if !crate::avatar::own_voice_active() {
         let waited = Instant::now();
-        while !crate::live::engine::OPENER_READY.load(Ordering::SeqCst) && waited.elapsed() < Duration::from_secs(20) {
+        while !crate::live::engine::OPENER_READY.load(Ordering::SeqCst)
+            && waited.elapsed() < Duration::from_secs(20)
+        {
             tokio::time::sleep(Duration::from_millis(200)).await;
         }
     }
@@ -141,28 +172,45 @@ async fn run(app: &AppHandle) {
         None,
     );
 
-    let caught_before = crate::live::engine::CAUGHT.lock().map_or(0, |caught| caught.len());
-    let heard_before = crate::live::engine::OWN_VOICE_HEARD_MS.lock().map_or(0, |heard| heard.len());
-    let voices_before = crate::live::engine::ANSWER_VOICES.lock().map_or(0, |voices| voices.len());
+    let caught_before = crate::live::engine::CAUGHT
+        .lock()
+        .map_or(0, |caught| caught.len());
+    let heard_before = crate::live::engine::OWN_VOICE_HEARD_MS
+        .lock()
+        .map_or(0, |heard| heard.len());
+    let voices_before = crate::live::engine::ANSWER_VOICES
+        .lock()
+        .map_or(0, |voices| voices.len());
     let turns_before = state.interview.snapshot().turns.len();
     let live_answers_before = state.live.telemetry(&config).answers;
 
-    state.audio.set_injected(crate::audio::AudioSource::System, true);
+    state
+        .audio
+        .set_injected(crate::audio::AudioSource::System, true);
     let mut asked_at = Vec::new();
     for (index, (question, path)) in recordings.iter().enumerate() {
         if !state.live.interview_running() {
             break;
         }
-        let Ok(wav) = std::fs::read(path) else { continue };
+        let Ok(wav) = std::fs::read(path) else {
+            continue;
+        };
         let length = Duration::from_millis(wav_pcm(&wav).len() as u64 * 1000 / 48_000);
         // The length lets a measurement put the question's end on the clock.
         tracing::info!(target: "live", index = index + 1, length_ms = length.as_millis() as u64, "audio test question length");
-        tell(app, "running", format!("question {}/{}: {question}", index + 1, recordings.len()), None);
+        tell(
+            app,
+            "running",
+            format!("question {}/{}: {question}", index + 1, recordings.len()),
+            None,
+        );
         let began = Instant::now();
         inject_question(&state, &config, &wav, pause).await;
         asked_at.push(began + length);
     }
-    state.audio.set_injected(crate::audio::AudioSource::System, false);
+    state
+        .audio
+        .set_injected(crate::audio::AudioSource::System, false);
 
     // The result.
     let caught: Vec<(Instant, String)> = crate::live::engine::CAUGHT
@@ -185,7 +233,11 @@ async fn run(app: &AppHandle) {
         .turns
         .iter()
         .skip(turns_before)
-        .filter(|turn| turn.answers.iter().any(|answer| !answer.text.trim().is_empty()))
+        .filter(|turn| {
+            turn.answers
+                .iter()
+                .any(|answer| !answer.text.trim().is_empty())
+        })
         .count();
     let heard: Vec<u64> = crate::live::engine::OWN_VOICE_HEARD_MS
         .lock()
@@ -202,7 +254,11 @@ async fn run(app: &AppHandle) {
     let direct = crate::live::catcher::route_now() == crate::live::catcher::InterviewRoute::GptLive;
     if direct {
         // GPT-Live's own answers (the record's turns can lag behind them).
-        let spoken = state.live.telemetry(&config).answers.saturating_sub(live_answers_before);
+        let spoken = state
+            .live
+            .telemetry(&config)
+            .answers
+            .saturating_sub(live_answers_before);
         let answered = answered.max(usize::try_from(spoken).unwrap_or(usize::MAX));
         let passed = asked > 0 && answered >= asked;
         let summary = format!(
@@ -235,7 +291,11 @@ async fn run(app: &AppHandle) {
         "voices": voices,
     });
     let _ = std::fs::write(
-        state.paths.data_dir.join("avatar").join("audio-test-report.json"),
+        state
+            .paths
+            .data_dir
+            .join("avatar")
+            .join("audio-test-report.json"),
         serde_json::to_string_pretty(&report).unwrap_or_default(),
     );
     tell(app, "done", summary, Some(passed));
@@ -329,7 +389,8 @@ pub fn wav_pcm(wav: &[u8]) -> Vec<u8> {
     let mut at = 12;
     while at + 8 <= wav.len() {
         let id = &wav[at..at + 4];
-        let size = u32::from_le_bytes([wav[at + 4], wav[at + 5], wav[at + 6], wav[at + 7]]) as usize;
+        let size =
+            u32::from_le_bytes([wav[at + 4], wav[at + 5], wav[at + 6], wav[at + 7]]) as usize;
         if id == b"data" {
             return wav[at + 8..(at + 8 + size).min(wav.len())].to_vec();
         }

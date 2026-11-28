@@ -311,9 +311,17 @@ const ASKED_FOR_DIAGRAM: &str = "\n\nThe interviewer explicitly asked for a diag
 /// architecture", "sketch the flow", "diagram the schema".
 pub fn asks_for_diagram(question: &str) -> bool {
     let lower = question.to_lowercase();
-    ["diagram", "draw", "sketch", "whiteboard", "visualise", "visualize", "chart the"]
-        .iter()
-        .any(|word| lower.contains(word))
+    [
+        "diagram",
+        "draw",
+        "sketch",
+        "whiteboard",
+        "visualise",
+        "visualize",
+        "chart the",
+    ]
+    .iter()
+    .any(|word| lower.contains(word))
 }
 
 /// Ask whether this answer has a diagram in it, and draw it if so.
@@ -335,9 +343,11 @@ pub async fn plan(
     answer: &str,
     provenance: Provenance,
 ) -> Option<Diagram> {
-    plan_once(client, config, secrets, question, answer, provenance, false, None)
-        .await
-        .ok()
+    plan_once(
+        client, config, secrets, question, answer, provenance, false, None,
+    )
+    .await
+    .ok()
 }
 
 /// What a required diagram attempt produced.
@@ -368,7 +378,18 @@ pub async fn plan_required(
          describes another shape.",
         intent_kind(question).as_str()
     );
-    match plan_once(client, config, secrets, question, answer, provenance.clone(), true, Some(&hint)).await {
+    match plan_once(
+        client,
+        config,
+        secrets,
+        question,
+        answer,
+        provenance.clone(),
+        true,
+        Some(&hint),
+    )
+    .await
+    {
         Ok(diagram) => RequiredDiagram {
             diagram: Some(diagram),
             retries: 0,
@@ -379,7 +400,18 @@ pub async fn plan_required(
                 "{hint}\n\nThe previous attempt failed: {first}. Write simpler, valid Mermaid: \
                  fewer nodes, quoted labels, ASCII identifiers."
             );
-            match plan_once(client, config, secrets, question, answer, provenance, true, Some(&repair)).await {
+            match plan_once(
+                client,
+                config,
+                secrets,
+                question,
+                answer,
+                provenance,
+                true,
+                Some(&repair),
+            )
+            .await
+            {
                 Ok(diagram) => RequiredDiagram {
                     diagram: Some(diagram),
                     retries: 1,
@@ -401,11 +433,35 @@ pub async fn plan_required(
 pub fn intent_kind(question: &str) -> DiagramKind {
     let lower = question.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|word| lower.contains(word));
-    if has(&["request path", "request flow", "sequence", "step by step", "what happens when", "handshake", "login flow", "auth flow"]) {
+    if has(&[
+        "request path",
+        "request flow",
+        "sequence",
+        "step by step",
+        "what happens when",
+        "handshake",
+        "login flow",
+        "auth flow",
+    ]) {
         DiagramKind::SequenceDiagram
-    } else if has(&["data model", "schema", "entities", "tables", "er diagram", "relationships"]) {
+    } else if has(&[
+        "data model",
+        "schema",
+        "entities",
+        "tables",
+        "er diagram",
+        "relationships",
+    ]) {
         DiagramKind::ErDiagram
-    } else if has(&["deploy", "multi-region", "region", "infrastructure", "kubernetes", "datacenter", "data center"]) {
+    } else if has(&[
+        "deploy",
+        "multi-region",
+        "region",
+        "infrastructure",
+        "kubernetes",
+        "datacenter",
+        "data center",
+    ]) {
         DiagramKind::DeploymentDiagram
     } else {
         DiagramKind::SystemArchitecture
@@ -622,7 +678,10 @@ fn ascii_flowchart_ids(source: &str) -> String {
             let title = title.trim();
             if !title.is_ascii() && !title.contains(['[', '"']) {
                 let indent = &line[..line.len() - trimmed.len()];
-                out.push(format!("{indent}subgraph {}[\"{title}\"]", id_for(title, 's')));
+                out.push(format!(
+                    "{indent}subgraph {}[\"{title}\"]",
+                    id_for(title, 's')
+                ));
                 continue;
             }
         }
@@ -631,7 +690,9 @@ fn ascii_flowchart_ids(source: &str) -> String {
         let mut in_quote = false;
         let mut in_pipe = false;
         let mut word = String::new();
-        let flush = |word: &mut String, rebuilt: &mut String, id_for: &mut dyn FnMut(&str, char) -> String| {
+        let flush = |word: &mut String,
+                     rebuilt: &mut String,
+                     id_for: &mut dyn FnMut(&str, char) -> String| {
             if !word.is_ascii() {
                 rebuilt.push_str(&id_for(word, 'n'));
             } else {
@@ -827,29 +888,39 @@ mod tests {
         let fixed = ascii_flowchart_ids(source);
         assert!(fixed.contains("n1[Notification service]"), "{fixed}");
         assert!(fixed.contains("OrderSvc --> n1"), "{fixed}");
-        assert!(fixed.contains("n1 -->|nächster Schritt| DB[(Datenbank ü)]"), "labels stay: {fixed}");
-        assert!(fixed.lines().all(|line| {
-            // Outside brackets and pipes, everything is ASCII now.
-            let mut depth = 0i32;
-            let mut pipe = false;
-            line.chars().all(|c| {
-                match c {
-                    '[' | '(' | '{' => depth += 1,
-                    ']' | ')' | '}' => depth -= 1,
-                    '|' => pipe = !pipe,
-                    _ => {}
-                }
-                depth > 0 || pipe || c.is_ascii() || matches!(c, ']' | ')' | '}' | '|')
-            })
-        }), "{fixed}");
+        assert!(
+            fixed.contains("n1 -->|nächster Schritt| DB[(Datenbank ü)]"),
+            "labels stay: {fixed}"
+        );
+        assert!(
+            fixed.lines().all(|line| {
+                // Outside brackets and pipes, everything is ASCII now.
+                let mut depth = 0i32;
+                let mut pipe = false;
+                line.chars().all(|c| {
+                    match c {
+                        '[' | '(' | '{' => depth += 1,
+                        ']' | ')' | '}' => depth -= 1,
+                        '|' => pipe = !pipe,
+                        _ => {}
+                    }
+                    depth > 0 || pipe || c.is_ascii() || matches!(c, ']' | ')' | '}' | '|')
+                })
+            }),
+            "{fixed}"
+        );
         let sanitised = sanitise(DiagramKind::SystemArchitecture, source).expect("kept");
         assert!(sanitised.contains("OrderSvc --> n1"), "{sanitised}");
     }
 
     #[test]
     fn a_subgraph_titled_outside_ascii_keeps_its_title_as_a_label() {
-        let fixed = ascii_flowchart_ids("flowchart TB\n  subgraph Zahlungsdienst ä\n    A --> B\n  end");
-        assert!(fixed.contains("subgraph s1[\"Zahlungsdienst ä\"]"), "{fixed}");
+        let fixed =
+            ascii_flowchart_ids("flowchart TB\n  subgraph Zahlungsdienst ä\n    A --> B\n  end");
+        assert!(
+            fixed.contains("subgraph s1[\"Zahlungsdienst ä\"]"),
+            "{fixed}"
+        );
     }
 
     #[test]
@@ -861,7 +932,10 @@ mod tests {
         ] {
             assert!(asks_for_diagram(question), "{question}");
         }
-        for question in ["Tell me about a conflict with a colleague.", "Why Kafka over RabbitMQ?"] {
+        for question in [
+            "Tell me about a conflict with a colleague.",
+            "Why Kafka over RabbitMQ?",
+        ] {
             assert!(!asks_for_diagram(question), "{question}");
         }
     }
@@ -1140,7 +1214,10 @@ mod steps_tests {
         ];
         let steps = clean_steps(&raw);
         assert_eq!(steps.len(), 5, "at most five");
-        assert_eq!(steps[0], "The client calls the bgateway/b.", "no markup survives");
+        assert_eq!(
+            steps[0], "The client calls the bgateway/b.",
+            "no markup survives"
+        );
         assert_eq!(steps[1].chars().count(), 200, "each kept short");
     }
 }

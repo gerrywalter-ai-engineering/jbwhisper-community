@@ -4,25 +4,24 @@
 //! provider lives on this side of the IPC boundary. The renderer draws, and asks.
 
 pub mod answer;
-pub mod avatar;
 pub mod audio;
 pub mod auth;
+pub mod avatar;
 pub mod benchmark;
 pub mod billing;
 pub mod bridge;
-pub mod entitlements;
 pub mod compliance;
 pub mod config;
 pub mod context;
 pub mod conversation;
+pub mod edition;
+pub mod entitlements;
 pub mod error;
 pub mod hotkeys;
 pub mod ingest;
 pub mod ipc;
-pub mod edition;
 pub mod language;
 pub mod lifecycle;
-pub mod selftest;
 pub mod live;
 pub mod llm;
 pub mod logging;
@@ -33,6 +32,7 @@ pub mod privacy;
 pub mod recording;
 pub mod retrieval;
 pub mod secrets;
+pub mod selftest;
 pub mod session;
 pub mod speaker;
 pub mod state;
@@ -64,8 +64,14 @@ pub fn run() {
     // The hidden helper JBWhisper starts as it closes: it makes sure the
     // Kaggle avatar worker ends, and nothing else of the app starts.
     let args: Vec<String> = std::env::args().collect();
-    if let Some(at) = args.iter().position(|arg| arg == avatar::kaggle::STOP_HELPER_ARG) {
-        let data_dir = args.get(at + 1).map(std::path::PathBuf::from).unwrap_or_default();
+    if let Some(at) = args
+        .iter()
+        .position(|arg| arg == avatar::kaggle::STOP_HELPER_ARG)
+    {
+        let data_dir = args
+            .get(at + 1)
+            .map(std::path::PathBuf::from)
+            .unwrap_or_default();
         std::process::exit(avatar::kaggle::stop_helper_main(&data_dir));
     }
     let (state, logging) = match bootstrap() {
@@ -583,7 +589,8 @@ where
 {
     let inner = Arc::new(inner);
     move |invoke| {
-        let Some(permission) = entitlements::permission_for_command(invoke.message.command()) else {
+        let Some(permission) = entitlements::permission_for_command(invoke.message.command())
+        else {
             return inner(invoke);
         };
         let app = invoke.message.webview().app_handle().clone();

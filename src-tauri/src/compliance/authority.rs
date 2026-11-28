@@ -963,67 +963,6 @@ mod tests {
         );
     }
 
-    /// The role name exists in three places that ship separately.
-    ///
-    /// The desktop reads it from an ID token, the billing service reads it from
-    /// an access token to grant a free Lifetime entitlement, and
-    /// `configure-realm.sh` creates it and grants it to exactly one account.
-    /// A typo in any one of them produces no error anywhere: the role exists,
-    /// tokens are valid, the console shows it granted — and the holder simply
-    /// is not an administrator, with nothing reporting why.
-    ///
-    /// So the three are pinned to each other here, against their own sources.
-    #[test]
-    fn the_admin_role_name_is_the_same_in_all_three_places() {
-        let service = include_str!("../../../billing-service/src/auth.rs");
-        assert!(
-            service.contains(&format!("pub const ADMIN_ROLE: &str = \"{ADMIN_ROLE}\"")),
-            "the billing service names a different administrator role"
-        );
-
-        let realm = include_str!("../../../deploy/auth-stack/configure-realm.sh");
-        assert!(
-            realm.contains(&format!("ADMIN_ROLE={ADMIN_ROLE}")),
-            "configure-realm.sh creates a different role from the one the desktop reads"
-        );
-
-        let checks = include_str!("../../../deploy/auth-stack/check-realm.mjs");
-        assert!(
-            checks.contains(&format!("'{ADMIN_ROLE}'")),
-            "the realm invariant checks assert a different role name"
-        );
-    }
-
-    /// Roles must reach a token the desktop actually reads.
-    ///
-    /// This used to be the failure with no symptom. Keycloak emits realm roles
-    /// into the access token by default and not into the ID token; the desktop
-    /// read only the ID token, so a realm without an extra mapper produced an
-    /// administrator who was not one, with every other signal looking correct.
-    ///
-    /// The desktop now reads both tokens and unions them, so the default realm
-    /// works untouched. The deploy still sets the ID-token mapper as a second
-    /// source, and this pins both halves: the claim path the deserialiser
-    /// expects, and the fact that the access token is not being switched off in
-    /// the course of adding the ID token.
-    #[test]
-    fn realm_roles_reach_a_token_the_desktop_reads() {
-        let realm = include_str!("../../../deploy/auth-stack/configure-realm.sh");
-        assert!(
-            realm.contains(r#"config."access.token.claim"=true"#),
-            "the access token is the source that needs no realm configuration; it must not be \
-             turned off while adding the ID token"
-        );
-        assert!(
-            realm.contains(r#"config."id.token.claim"=true"#),
-            "the ID token is the second source"
-        );
-        assert!(
-            realm.contains("realm_access.roles"),
-            "the claim has to be named for the path the claims deserialise"
-        );
-    }
-
     /// Buying a plan never makes somebody an administrator.
     ///
     /// Every new account is an ordinary user on whatever tier it paid for.

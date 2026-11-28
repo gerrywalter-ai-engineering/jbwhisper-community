@@ -102,8 +102,16 @@ pub fn draft_messages(
          consistent with it):\n{history}\n\n\
          The interviewer just said:\n{question}\n\n\
          Write the candidate's spoken answer.",
-        brief = if brief.trim().is_empty() { "(none)" } else { brief.trim() },
-        excerpts = if excerpts.trim().is_empty() { "(none found)" } else { excerpts.trim() },
+        brief = if brief.trim().is_empty() {
+            "(none)"
+        } else {
+            brief.trim()
+        },
+        excerpts = if excerpts.trim().is_empty() {
+            "(none found)"
+        } else {
+            excerpts.trim()
+        },
         question = question.trim(),
     );
     // The interview-only rule comes last in every agent's instructions.
@@ -161,17 +169,24 @@ pub(crate) async fn draft_answer(
     // gut"). Not a question, so not a Q/A pair on the record either.
     // A goodbye is answered by the model under the goodbye rule, not with the
     // canned "I'm doing well" line.
-    if crate::live::prethink::is_small_talk(&question) && !crate::live::catcher::is_farewell(&question) {
+    if crate::live::prethink::is_small_talk(&question)
+        && !crate::live::catcher::is_farewell(&question)
+    {
         let reply = crate::live::prethink::small_talk_reply(&question);
         tracing::info!(target: "live", revision, "small talk: answered without a model call");
         let package = ContextBuilder::new(question.clone(), AnswerMode::Hybrid, 0).build();
         let _ = done.send(DraftEvent::Text(revision, reply.clone()));
-        let _ = done.send(DraftEvent::Done(revision, Prepared::Answer(reply), package.provenance()));
+        let _ = done.send(DraftEvent::Done(
+            revision,
+            Prepared::Answer(reply),
+            package.provenance(),
+        ));
         return;
     }
     // This draft belongs to the session it was started in, and dies with it.
     let session = state.lifecycle.token();
-    let grounding = crate::live::ground::ground_cached(&state, &config, &question, &groundings).await;
+    let grounding =
+        crate::live::ground::ground_cached(&state, &config, &question, &groundings).await;
     let grounded_ms = elapsed_ms(began);
     let mut excerpts = if grounding.grounded {
         format_excerpts(&grounding.candidates, config.live.max_delegation_excerpts)
@@ -254,7 +269,11 @@ pub(crate) async fn draft_answer(
             session_live = session.live(),
             "draft dropped before writing: a newer question, Stop, or the session ended"
         );
-        let _ = done.send(DraftEvent::Done(revision, Prepared::Unavailable, provenance));
+        let _ = done.send(DraftEvent::Done(
+            revision,
+            Prepared::Unavailable,
+            provenance,
+        ));
         return;
     }
     // The text as it is written, so Agent 02 can start on the first finished
@@ -307,7 +326,6 @@ pub(crate) async fn draft_answer(
     let _ = done.send(DraftEvent::Done(revision, prepared, provenance));
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -326,7 +344,10 @@ mod tests {
         assert!(system.contains("Senior Software Architect, Java Spring Boot enterprise systems"));
         assert!(system.contains("Never invent"));
         assert!(system.contains("never as something you did"));
-        assert!(system.contains("walk through it as at a whiteboard"), "diagram questions");
+        assert!(
+            system.contains("walk through it as at a whiteboard"),
+            "diagram questions"
+        );
         assert!(system.contains("the whole question"));
         assert!(system.contains("at most 100 words"));
         assert!(user.contains("Twelve years at Acme Bank"));
@@ -344,5 +365,4 @@ mod tests {
         assert!(user.contains("(none found)"));
         assert!(user.contains("(this is the first question)"));
     }
-
 }

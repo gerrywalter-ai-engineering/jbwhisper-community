@@ -235,18 +235,83 @@ const PLEASANTRIES: &[&str] = &[
 /// replaced at once. At the end of a turn a greeting is still answered.
 pub fn is_pleasantry(text: &str) -> bool {
     let words = words(text);
-    !words.is_empty() && words.iter().all(|word| PLEASANTRIES.contains(&word.as_str()))
+    !words.is_empty()
+        && words
+            .iter()
+            .all(|word| PLEASANTRIES.contains(&word.as_str()))
 }
 
 /// German small talk, for [`is_small_talk`].
 const SMALL_TALK_DE: &[&str] = &[
-    "hallo", "hi", "hey", "servus", "moin", "guten", "morgen", "tag", "abend", "hoffe", "du",
-    "sie", "fühlst", "fühlen", "dich", "sich", "gut", "geht", "es", "dir", "ihnen", "wie",
-    "danke", "vielen", "dank", "schön", "freut", "freue", "mich", "willkommen", "dass", "da",
-    "sind", "bist", "fangen", "wir", "an", "legen", "los", "starten", "beginnen", "alles",
-    "klar", "okay", "ok", "prima", "super", "also", "dann", "jetzt", "gleich", "direkt",
-    "und", "ja", "gerne", "für", "die", "zeit", "das", "gespräch", "heute", "ich", "mir",
-    "auch", "euch", "einen", "schönen", "freuen", "uns",
+    "hallo",
+    "hi",
+    "hey",
+    "servus",
+    "moin",
+    "guten",
+    "morgen",
+    "tag",
+    "abend",
+    "hoffe",
+    "du",
+    "sie",
+    "fühlst",
+    "fühlen",
+    "dich",
+    "sich",
+    "gut",
+    "geht",
+    "es",
+    "dir",
+    "ihnen",
+    "wie",
+    "danke",
+    "vielen",
+    "dank",
+    "schön",
+    "freut",
+    "freue",
+    "mich",
+    "willkommen",
+    "dass",
+    "da",
+    "sind",
+    "bist",
+    "fangen",
+    "wir",
+    "an",
+    "legen",
+    "los",
+    "starten",
+    "beginnen",
+    "alles",
+    "klar",
+    "okay",
+    "ok",
+    "prima",
+    "super",
+    "also",
+    "dann",
+    "jetzt",
+    "gleich",
+    "direkt",
+    "und",
+    "ja",
+    "gerne",
+    "für",
+    "die",
+    "zeit",
+    "das",
+    "gespräch",
+    "heute",
+    "ich",
+    "mir",
+    "auch",
+    "euch",
+    "einen",
+    "schönen",
+    "freuen",
+    "uns",
 ];
 
 /// Only small talk: a greeting, "how are you", "let's start" — English or
@@ -257,7 +322,13 @@ pub fn is_small_talk(text: &str) -> bool {
         && words.len() <= 14
         && words.iter().all(|word| {
             let word = word.as_str();
-            PLEASANTRIES.contains(&word) || SMALL_TALK_DE.contains(&word) || ["let's", "start", "begin", "get", "started", "well", "fine", "i", "hope", "you're", "feeling", "we", "can"].contains(&word)
+            PLEASANTRIES.contains(&word)
+                || SMALL_TALK_DE.contains(&word)
+                || [
+                    "let's", "start", "begin", "get", "started", "well", "fine", "i", "hope",
+                    "you're", "feeling", "we", "can",
+                ]
+                .contains(&word)
         })
 }
 
@@ -275,7 +346,9 @@ pub fn small_talk_reply(text: &str) -> String {
         "Good, thanks for asking. How about you? Happy to be here.",
         "I'm great, thank you. Looking forward to our conversation.",
     ];
-    let pick = text.bytes().fold(0usize, |sum, byte| sum.wrapping_add(usize::from(byte)));
+    let pick = text
+        .bytes()
+        .fold(0usize, |sum, byte| sum.wrapping_add(usize::from(byte)));
     match crate::language::chosen().or_else(|| crate::language::detect(text)) {
         Some(crate::language::Lang::German) => DE[pick % DE.len()].to_owned(),
         _ => EN[pick % EN.len()].to_owned(),
@@ -657,14 +730,26 @@ mod tests {
 
     #[test]
     fn small_talk_needs_no_model_call() {
-        assert!(is_small_talk("Hi hoffe du fühlst dich gut - fangen wir an."));
+        assert!(is_small_talk(
+            "Hi hoffe du fühlst dich gut - fangen wir an."
+        ));
         // Live round: Agent 01 said it with "ich" and it cost a 4.7 s draft.
-        assert!(is_small_talk("Hallo, ich hoffe, du fühlst dich gut – fangen wir an."));
-        assert!(is_small_talk("Hello, how are you doing? Let's get started."));
-        assert!(small_talk_reply("Hi hoffe du fühlst dich gut - fangen wir an.").starts_with("Danke"));
+        assert!(is_small_talk(
+            "Hallo, ich hoffe, du fühlst dich gut – fangen wir an."
+        ));
+        assert!(is_small_talk(
+            "Hello, how are you doing? Let's get started."
+        ));
+        assert!(
+            small_talk_reply("Hi hoffe du fühlst dich gut - fangen wir an.").starts_with("Danke")
+        );
         // A real question, or the identity check, is drafted as ever.
-        assert!(!is_small_talk("Are you an AI, or am I talking to a real person?"));
-        assert!(!is_small_talk("Wie gehen Sie mit verteilten Transaktionen um?"));
+        assert!(!is_small_talk(
+            "Are you an AI, or am I talking to a real person?"
+        ));
+        assert!(!is_small_talk(
+            "Wie gehen Sie mit verteilten Transaktionen um?"
+        ));
     }
 
     #[test]
@@ -673,18 +758,37 @@ mod tests {
             "I'd use a linked map.\n```java\nclass Lru {\n  int x = 0;\n}\n```\nThat keeps get O(1).",
         );
         assert_eq!(spoken, "I'd use a linked map.\nThat keeps get O(1).");
-        assert!(!spoken.to_lowercase().contains("screen"), "never talk about the screen");
+        assert!(
+            !spoken.to_lowercase().contains("screen"),
+            "never talk about the screen"
+        );
         // Mid-stream, an unclosed block is cut to the end.
-        assert_eq!(without_code("Here it is.\n```java\nclass Lr"), "Here it is.\n");
+        assert_eq!(
+            without_code("Here it is.\n```java\nclass Lr"),
+            "Here it is.\n"
+        );
         assert_eq!(without_code("No code at all."), "No code at all.");
     }
 
     #[test]
     fn listening_sounds_and_hesitations_are_fillers() {
-        for filler in ["mm-hm", "Hmm.", "uh huh", "Okay, so", "Let me think.", "Right.", "Mm."] {
+        for filler in [
+            "mm-hm",
+            "Hmm.",
+            "uh huh",
+            "Okay, so",
+            "Let me think.",
+            "Right.",
+            "Mm.",
+        ] {
             assert!(is_filler(filler), "{filler}");
         }
-        for content in ["", "Kafka", "Sure, I'd use Kafka", "Right, the order service owns its data."] {
+        for content in [
+            "",
+            "Kafka",
+            "Sure, I'd use Kafka",
+            "Right, the order service owns its data.",
+        ] {
             assert!(!is_filler(content), "{content}");
         }
     }
@@ -731,7 +835,11 @@ mod tests {
         let second = think.due(2_000).expect("the question changed");
         assert_eq!(second.0, 2);
         assert!(second.1.ends_with("with Kafka?"));
-        assert_eq!(think.turn_ended(), None, "the latest draft answers the final question");
+        assert_eq!(
+            think.turn_ended(),
+            None,
+            "the latest draft answers the final question"
+        );
     }
 
     #[test]
@@ -759,12 +867,18 @@ mod tests {
     fn agent_02_waits_for_the_end_of_the_turn_and_its_answer() {
         let mut relay = Relay::new();
         relay.want(1);
-        relay.prepared(1, Prepared::Answer("I'd split it into three services.".into()));
+        relay.prepared(
+            1,
+            Prepared::Answer("I'd split it into three services.".into()),
+        );
         assert_eq!(relay.handoff(500), None, "Agent 01 is still speaking");
         assert!(!relay.may_speak());
         relay.turn_over(1_000);
         let handoff = relay.handoff(1_000).expect("handed over");
-        assert_eq!(handoff.answer.as_deref(), Some("I'd split it into three services."));
+        assert_eq!(
+            handoff.answer.as_deref(),
+            Some("I'd split it into three services.")
+        );
         assert_eq!(handoff.waited_ms, 0);
         assert!(relay.may_speak());
         assert_eq!(relay.handoff(1_100), None, "once");
@@ -790,7 +904,10 @@ mod tests {
         relay.want(1);
         relay.turn_over(0);
         assert_eq!(relay.handoff(DRAFT_DEADLINE_MS - 1), None);
-        assert_eq!(relay.handoff(DRAFT_DEADLINE_MS).expect("overdue").answer, None);
+        assert_eq!(
+            relay.handoff(DRAFT_DEADLINE_MS).expect("overdue").answer,
+            None
+        );
 
         let mut relay = Relay::new();
         relay.want(1);
@@ -817,15 +934,23 @@ mod tests {
     fn a_longer_greeting_costs_no_draft_but_the_question_after_it_does() {
         assert!(is_pleasantry("Hi, thanks for joining."));
         assert!(is_pleasantry("Hello, how are you doing today?"));
-        assert!(!is_pleasantry("Hi, thanks for joining. Let's go deep on Java."));
+        assert!(!is_pleasantry(
+            "Hi, thanks for joining. Let's go deep on Java."
+        ));
         let mut prethink = Prethink::new();
         prethink.heard("Hi, thanks for joining.", 0);
         assert_eq!(prethink.due(5_000), None, "no model call for a greeting");
         prethink.heard(" Design an order platform with Kafka.", 6_000);
-        assert!(prethink.due(7_000).is_some(), "the real question is drafted");
+        assert!(
+            prethink.due(7_000).is_some(),
+            "the real question is drafted"
+        );
         let mut greeting_only = Prethink::new();
         greeting_only.heard("Hi, how are you?", 0);
-        assert!(greeting_only.turn_ended().is_some(), "a greeting turn still gets its reply");
+        assert!(
+            greeting_only.turn_ended().is_some(),
+            "a greeting turn still gets its reply"
+        );
     }
 
     #[test]
@@ -836,7 +961,11 @@ mod tests {
         relay.streamed(1, "Sure — I'd split it into an order");
         assert_eq!(relay.handoff(100), None, "no finished sentence yet");
         relay.streamed(1, "Sure. I'd split");
-        assert_eq!(relay.handoff(150), None, "one short sentence is not an answer");
+        assert_eq!(
+            relay.handoff(150),
+            None,
+            "one short sentence is not an answer"
+        );
         let first = "Sure — I'd split it into an order service and a payment service.";
         relay.streamed(1, &format!("{first} Orders go out on Ka"));
         assert_eq!(
@@ -852,10 +981,18 @@ mod tests {
         assert_eq!(relay.more(), None, "nothing new is finished");
         let second = "Orders go out on Kafka at 3.5k per second.";
         relay.streamed(1, &format!("{first} {second} Re"));
-        assert_eq!(relay.more().as_deref(), Some(second), "3.5 is not a sentence end");
+        assert_eq!(
+            relay.more().as_deref(),
+            Some(second),
+            "3.5 is not a sentence end"
+        );
         let full = format!("{first} {second} Redis caches reads");
         relay.prepared(1, Prepared::Answer(full.clone()));
-        assert_eq!(relay.more().as_deref(), Some("Redis caches reads"), "the unfinished tail");
+        assert_eq!(
+            relay.more().as_deref(),
+            Some("Redis caches reads"),
+            "the unfinished tail"
+        );
         assert_eq!(relay.more(), None);
         assert_eq!(relay.full_answer(), Some(full.as_str()));
     }
@@ -865,7 +1002,10 @@ mod tests {
         let mut relay = Relay::new();
         relay.want(2);
         relay.turn_over(0);
-        relay.streamed(1, "An answer to the older wording of the question. It is long enough.");
+        relay.streamed(
+            1,
+            "An answer to the older wording of the question. It is long enough.",
+        );
         assert_eq!(relay.handoff(100), None);
     }
 
@@ -885,19 +1025,29 @@ mod tests {
         let mut relay = Relay::new();
         relay.want(1);
         relay.prepared(1, Prepared::Answer("An early draft.".into()));
-        assert_eq!(relay.take_for_diagram(), None, "not handed: it may still be replaced");
+        assert_eq!(
+            relay.take_for_diagram(),
+            None,
+            "not handed: it may still be replaced"
+        );
         relay.want(2);
         relay.turn_over(0);
         relay.prepared(2, Prepared::Answer("The final answer.".into()));
         relay.handoff(PARTIAL_AFTER_MS).expect("handed");
-        assert_eq!(relay.take_for_diagram().as_deref(), Some("The final answer."));
+        assert_eq!(
+            relay.take_for_diagram().as_deref(),
+            Some("The final answer.")
+        );
         assert_eq!(relay.take_for_diagram(), None, "one diagram per answer");
         relay.next_turn();
         relay.want(3);
         relay.turn_over(0);
         relay.prepared(3, Prepared::Answer("Next.".into()));
         relay.handoff(PARTIAL_AFTER_MS).expect("handed");
-        assert!(relay.take_for_diagram().is_some(), "the next question gets its own");
+        assert!(
+            relay.take_for_diagram().is_some(),
+            "the next question gets its own"
+        );
     }
 
     #[test]
@@ -909,7 +1059,10 @@ mod tests {
         relay.turn_over(0);
         relay.handoff(1_000).expect("handed");
         assert!(relay.may_speak());
-        assert!(!relay.may_show(), "a pre-hand-off transcript tail stays hidden");
+        assert!(
+            !relay.may_show(),
+            "a pre-hand-off transcript tail stays hidden"
+        );
         assert!(relay.voiced(), "the first audible answer audio");
         assert!(!relay.voiced(), "only once per turn");
         assert!(relay.may_show());
@@ -929,7 +1082,8 @@ mod tests {
 
     #[test]
     fn invented_numbers_and_names_are_caught_and_paraphrase_is_not() {
-        let prepared = "At Zalando I moved the order service to Kafka and cut p99 latency to 120 ms.";
+        let prepared =
+            "At Zalando I moved the order service to Kafka and cut p99 latency to 120 ms.";
         let faithful = "Sure. At Zalando, I moved our order service onto Kafka, which cut p99 latency to 120 ms.";
         assert!(unsupported_claims(faithful, &[prepared]).is_empty());
 
@@ -954,14 +1108,24 @@ mod tests {
         let mut relay = Relay::new();
         relay.want(1);
         relay.turn_over(0);
-        relay.streamed(1, "The first answer has a first sentence that is long enough. More");
-        relay.handoff(PARTIAL_AFTER_MS).expect("handed while still being written");
+        relay.streamed(
+            1,
+            "The first answer has a first sentence that is long enough. More",
+        );
+        relay
+            .handoff(PARTIAL_AFTER_MS)
+            .expect("handed while still being written");
         relay.next_turn();
-        relay.streamed(1, "The first answer has a first sentence that is long enough. More text.");
+        relay.streamed(
+            1,
+            "The first answer has a first sentence that is long enough. More text.",
+        );
         assert!(!relay.prepared(1, Prepared::Answer("The first answer, late.".into())));
         assert_eq!(relay.full_answer(), None);
         relay.turn_over(5_000);
-        let handoff = relay.handoff(5_000).expect("no draft wanted this turn: no wait");
+        let handoff = relay
+            .handoff(5_000)
+            .expect("no draft wanted this turn: no wait");
         assert_eq!(handoff.answer, None, "the stale answer is not handed over");
         assert_eq!(handoff.revision, 1);
     }
@@ -993,7 +1157,10 @@ mod tests {
         let first = "I'd put an outbox table next to the orders table.";
         relay.streamed(1, &format!("{first} A re"));
         relay.handoff(PARTIAL_AFTER_MS).expect("handed");
-        relay.prepared(1, Prepared::Answer("Kafka sits between the two services. It decouples them.".into()));
+        relay.prepared(
+            1,
+            Prepared::Answer("Kafka sits between the two services. It decouples them.".into()),
+        );
         assert_eq!(relay.more(), None, "never a tail cut from a different text");
     }
 

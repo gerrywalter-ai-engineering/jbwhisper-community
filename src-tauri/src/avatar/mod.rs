@@ -145,8 +145,15 @@ mod voice_until_tests {
         assert_eq!(next_voice_until(Some(ended), now, 0), Some(ended));
         assert_eq!(next_voice_until(None, now, 0), None);
         let later = now + Duration::from_secs(2);
-        assert_eq!(next_voice_until(Some(later), now, 0), Some(now), "cut short: ends now");
-        assert_eq!(next_voice_until(None, now, 500), Some(now + Duration::from_millis(500)));
+        assert_eq!(
+            next_voice_until(Some(later), now, 0),
+            Some(now),
+            "cut short: ends now"
+        );
+        assert_eq!(
+            next_voice_until(None, now, 500),
+            Some(now + Duration::from_millis(500))
+        );
     }
 }
 
@@ -196,7 +203,9 @@ pub fn own_voice_active() -> bool {
 /// the last one: one training at a time).
 pub fn own_voice_receiver() -> tokio::sync::mpsc::UnboundedReceiver<Vec<u8>> {
     let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
-    *OWN_VOICE_TX.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(sender);
+    *OWN_VOICE_TX
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(sender);
     receiver
 }
 
@@ -663,14 +672,17 @@ fn voice_samples(dir: &std::path::Path) -> Vec<VoiceSample> {
 /// The window reports whether its worker's voice is ready.
 #[tauri::command]
 pub fn avatar_own_voice_ready(ready: bool, state: Option<String>, detail: Option<String>) {
-    static LAST: std::sync::Mutex<(String, String)> = std::sync::Mutex::new((String::new(), String::new()));
+    static LAST: std::sync::Mutex<(String, String)> =
+        std::sync::Mutex::new((String::new(), String::new()));
     if OWN_VOICE_READY.swap(ready, Ordering::SeqCst) != ready {
         tracing::info!(target: "live", ready, "own voice ready");
     }
     // Each new state once, with its reason: "error" with the worker's words,
     // so a failure on Kaggle is told apart from warming up.
     let now = (state.unwrap_or_default(), detail.unwrap_or_default());
-    let mut last = LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut last = LAST
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if now.0 != last.0 || now.1 != last.1 {
         if now.0 == "error" {
             tracing::warn!(target: "live", detail = %now.1, "own voice error");
@@ -685,7 +697,11 @@ pub fn avatar_own_voice_ready(ready: bool, state: Option<String>, detail: Option
 #[tauri::command]
 pub fn avatar_own_voice_audio(request: tauri::ipc::Request<'_>) -> Result<()> {
     if let tauri::ipc::InvokeBody::Raw(bytes) = request.body() {
-        if let Some(sender) = OWN_VOICE_TX.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref() {
+        if let Some(sender) = OWN_VOICE_TX
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+        {
             let _ = sender.send(bytes.clone());
         }
     }
@@ -923,17 +939,26 @@ mod tests {
 
     #[test]
     fn own_voice_is_off_by_default_and_uses_only_the_persons_samples() {
-        assert!(!AvatarConfig::default().own_voice, "experimental: off by default");
+        assert!(
+            !AvatarConfig::default().own_voice,
+            "experimental: off by default"
+        );
         let dir = std::env::temp_dir().join(format!("jbw-voices-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert!(voice_samples(&dir).is_empty(), "no recordings, no voice");
         std::fs::write(dir.join("de.flac"), b"fLaC-test").unwrap();
-        assert!(voice_samples(&dir).is_empty(), "a recording without its transcript is not used");
+        assert!(
+            voice_samples(&dir).is_empty(),
+            "a recording without its transcript is not used"
+        );
         std::fs::write(dir.join("de.txt"), "  Guten Tag.  ").unwrap();
         std::fs::write(dir.join("en.wav"), b"RIFF-test").unwrap();
         std::fs::write(dir.join("en.txt"), "Hello.").unwrap();
         let samples = voice_samples(&dir);
-        assert_eq!(samples.iter().map(|s| s.lang.as_str()).collect::<Vec<_>>(), ["de", "en"]);
+        assert_eq!(
+            samples.iter().map(|s| s.lang.as_str()).collect::<Vec<_>>(),
+            ["de", "en"]
+        );
         assert_eq!(samples[0].text, "Guten Tag.");
         let _ = std::fs::remove_dir_all(&dir);
         // Not active until switched on and the worker's voice is ready.
@@ -946,7 +971,12 @@ mod tests {
         assert!(!settings.enhance, "experimental: off by default");
         assert_eq!(
             settings.enhance_parts,
-            EnhanceParts { sharp: false, detail: true, crisp: true, smooth: false }
+            EnhanceParts {
+                sharp: false,
+                detail: true,
+                crisp: true,
+                smooth: false
+            }
         );
         // Settings saved before the enhancement existed.
         let old: AvatarConfig =
@@ -960,7 +990,12 @@ mod tests {
         assert!(partial.enhance);
         assert_eq!(
             partial.enhance_parts,
-            EnhanceParts { sharp: false, detail: true, crisp: true, smooth: true }
+            EnhanceParts {
+                sharp: false,
+                detail: true,
+                crisp: true,
+                smooth: true
+            }
         );
         // The window reads the setting from the status (camelCase is not used
         // inside settings: they keep the config's names).

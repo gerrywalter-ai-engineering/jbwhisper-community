@@ -185,7 +185,10 @@ pub fn thinking_content(grounding: &Grounding, limit: usize) -> String {
             "{}\nAnswer from these where the question is about the candidate. Do not add \
              experience they do not mention.",
             // Older saved answers may narrate a screen; that is never repeated.
-            crate::answer::prompt::without_screen_narration(&format_excerpts(&grounding.candidates, limit))
+            crate::answer::prompt::without_screen_narration(&format_excerpts(
+                &grounding.candidates,
+                limit
+            ))
         )
     } else {
         "The candidate's notes have nothing on this question. Answer from general engineering \
@@ -927,9 +930,16 @@ mod tests {
 
     #[test]
     fn a_generated_answer_filed_back_is_never_a_note() {
-        let mut filed = candidate("Token bucket per API key, sharded by consistent hashing.", Some(0.9));
-        filed.path = "Interview Questions/Java/Answer Implement a thread-safe token bucket.md".to_owned();
-        let mut own = candidate("Our knowledge base: 400 internal documents, 800-token chunks.", Some(0.9));
+        let mut filed = candidate(
+            "Token bucket per API key, sharded by consistent hashing.",
+            Some(0.9),
+        );
+        filed.path =
+            "Interview Questions/Java/Answer Implement a thread-safe token bucket.md".to_owned();
+        let mut own = candidate(
+            "Our knowledge base: 400 internal documents, 800-token chunks.",
+            Some(0.9),
+        );
         own.path = "Projects/Knowledge base.md".to_owned();
         let kept = relevant(vec![filed, own], "knowledge base token bucket", 4);
         assert_eq!(kept.len(), 1);

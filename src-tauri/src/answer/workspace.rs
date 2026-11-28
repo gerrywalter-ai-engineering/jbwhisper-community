@@ -19,7 +19,9 @@ use crate::answer::engine::{
     ERROR_EVENT, STARTED_EVENT,
 };
 use crate::context::{ContextPackage, EvidenceSource};
-use crate::session::repo::{EvidenceMeta, EvidenceRecord, SearchRecord, StartRecord, TurnCommitted};
+use crate::session::repo::{
+    EvidenceMeta, EvidenceRecord, SearchRecord, StartRecord, TurnCommitted,
+};
 use crate::session::workspace::{
     AnswerState, Author, Basis, CodeArtifact, Excerpt, Part, Retriever, SearchHit, Strength,
     TurnKind, TurnOrigin,
@@ -159,7 +161,11 @@ pub fn done(app: &AppHandle, done: &AnswerDone, live_text: &str) -> tauri::Resul
             } else {
                 format!("{}\n\n{live_text}", done.text)
             };
-            code(app, done.version, crate::answer::coding::parse_artifacts(done.version, &full));
+            code(
+                app,
+                done.version,
+                crate::answer::coding::parse_artifacts(done.version, &full),
+            );
         }
     }
     emitted
@@ -330,11 +336,25 @@ fn is_personal(sentence: &str) -> bool {
         .map(|word| word.to_lowercase().replace('\u{2019}', "'"))
         .collect();
     let has = |list: &[&str]| words.iter().any(|word| list.contains(&word.as_str()));
-    has(&["i", "i'm", "i've", "me", "my", "we", "we've", "we're", "our", "us"])
-        && !has(&[
-            "i'd", "we'd", "i'll", "we'll", "would", "could", "should", "might", "prefer",
-            "recommend", "think", "suggest", "usually", "typically", "generally",
-        ])
+    has(&[
+        "i", "i'm", "i've", "me", "my", "we", "we've", "we're", "our", "us",
+    ]) && !has(&[
+        "i'd",
+        "we'd",
+        "i'll",
+        "we'll",
+        "would",
+        "could",
+        "should",
+        "might",
+        "prefer",
+        "recommend",
+        "think",
+        "suggest",
+        "usually",
+        "typically",
+        "generally",
+    ])
 }
 
 /// The sentence of `text` that holds `claim`, for the record.
@@ -585,7 +605,10 @@ mod tests {
         let mut live = String::new();
         let mut take = |pieces: Vec<(Part, String)>| {
             for (part, text) in pieces {
-                assert!(!text.contains('['), "a piece of the marker reached the reader: {text:?}");
+                assert!(
+                    !text.contains('['),
+                    "a piece of the marker reached the reader: {text:?}"
+                );
                 match part {
                     Part::Grounded => grounded.push_str(&text),
                     Part::Live => live.push_str(&text),
@@ -603,7 +626,11 @@ mod tests {
     fn the_marker_splits_an_answer_into_notes_and_live() {
         let (grounded, live) = run(
             true,
-            &["We sharded by tenant.\n", "[[LIVE]]\n", "In general, shard on the hot key."],
+            &[
+                "We sharded by tenant.\n",
+                "[[LIVE]]\n",
+                "In general, shard on the hot key.",
+            ],
         );
         assert_eq!(grounded, "We sharded by tenant.");
         assert_eq!(live, "In general, shard on the hot key.");
@@ -644,15 +671,15 @@ mod tests {
             split_parts("Short.\n[[LIVE]]\nLonger."),
             ("Short.".to_owned(), "Longer.".to_owned())
         );
-        assert_eq!(split_parts(" Only notes. "), ("Only notes.".to_owned(), String::new()));
+        assert_eq!(
+            split_parts(" Only notes. "),
+            ("Only notes.".to_owned(), String::new())
+        );
     }
 
     #[test]
     fn a_grounded_answer_is_held_to_three_sentences() {
-        let (kept, rest) = first_sentences(
-            "One. Two [c1]. Three! Four. Five.",
-            3,
-        );
+        let (kept, rest) = first_sentences("One. Two [c1]. Three! Four. Five.", 3);
         assert_eq!(kept, "One. Two [c1]. Three!");
         assert_eq!(rest, "Four. Five.");
     }
@@ -673,16 +700,25 @@ mod tests {
 
     #[test]
     fn a_grounded_answer_may_paraphrase_its_notes_but_not_add_to_them() {
-        let notes = vec!["Work/Kafka.md Migration We moved settlement to Redpanda in 2024.".to_owned()];
+        let notes =
+            vec!["Work/Kafka.md Migration We moved settlement to Redpanda in 2024.".to_owned()];
         let question = "How did you migrate the Kafka cluster?";
 
         assert!(
-            unsupported_in_grounded("We moved settlement over to Redpanda in 2024. [c1]", question, &notes)
-                .is_empty(),
+            unsupported_in_grounded(
+                "We moved settlement over to Redpanda in 2024. [c1]",
+                question,
+                &notes
+            )
+            .is_empty(),
             "a paraphrase with a citation is fine"
         );
         assert_eq!(
-            unsupported_in_grounded("We moved to Redpanda in 2024 and cut costs by 40%.", question, &notes),
+            unsupported_in_grounded(
+                "We moved to Redpanda in 2024 and cut costs by 40%.",
+                question,
+                &notes
+            ),
             vec!["40%".to_owned()],
         );
         assert_eq!(
@@ -705,14 +741,12 @@ mod tests {
             "the same name in a sentence about the candidate still needs the notes"
         );
         // Found in the third coding run: a heading and Big-O are not claims.
-        assert!(
-            unsupported_in_grounded(
-                "Complexity\nWe keep get at O(1) and worst-case eviction at O(n).",
-                question,
-                &notes
-            )
-            .is_empty()
-        );
+        assert!(unsupported_in_grounded(
+            "Complexity\nWe keep get at O(1) and worst-case eviction at O(n).",
+            question,
+            &notes
+        )
+        .is_empty());
         // Found in the coding live run: literals in code are not claims.
         assert!(
             unsupported_in_grounded(
@@ -724,16 +758,15 @@ mod tests {
         );
         // Found in the second live run: an opinion in the first person is
         // not a claim about the candidate's history.
+        assert!(unsupported_in_grounded(
+            "I'd pick ZGC or Shenandoah for that. I would push updates over WebSocket, or SSE.",
+            question,
+            &notes
+        )
+        .is_empty());
         assert!(
-            unsupported_in_grounded(
-                "I'd pick ZGC or Shenandoah for that. I would push updates over WebSocket, or SSE.",
-                question,
-                &notes
-            )
-            .is_empty()
-        );
-        assert!(
-            unsupported_in_grounded("The cluster [chunk-7f3a2b9] moved.", question, &notes).is_empty(),
+            unsupported_in_grounded("The cluster [chunk-7f3a2b9] moved.", question, &notes)
+                .is_empty(),
             "a chunk id is not a claim"
         );
     }
@@ -748,8 +781,14 @@ mod tests {
 
     #[test]
     fn the_error_message_says_how_an_answer_ended() {
-        assert_eq!(state_for("superseded by a newer question"), AnswerState::Superseded);
+        assert_eq!(
+            state_for("superseded by a newer question"),
+            AnswerState::Superseded
+        );
         assert_eq!(state_for("answer run cancelled"), AnswerState::Cancelled);
-        assert_eq!(state_for("Could not generate an answer."), AnswerState::Error);
+        assert_eq!(
+            state_for("Could not generate an answer."),
+            AnswerState::Error
+        );
     }
 }

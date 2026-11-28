@@ -734,11 +734,9 @@ impl ConversationEngine {
         if asks.is_empty() && !reading.state.questions.is_empty() {
             return;
         }
-        let Some(question) = question_to_record(
-            &asks,
-            reading.state.active_question.as_deref(),
-            &recorded,
-        ) else {
+        let Some(question) =
+            question_to_record(&asks, reading.state.active_question.as_deref(), &recorded)
+        else {
             return;
         };
         let question = question.as_str();
@@ -1684,16 +1682,26 @@ mod tests {
         let q1 = "Walk me through the orchestration layer.";
         let f1 = "And what happens when an agent fails halfway?";
         // First reading: one ask, nothing recorded yet.
-        assert_eq!(question_to_record(&[q1], Some(q1), &[]).as_deref(), Some(q1));
+        assert_eq!(
+            question_to_record(&[q1], Some(q1), &[]).as_deref(),
+            Some(q1)
+        );
         // The follow-up is appended; the active question is still the first.
         let recorded = vec![plain(q1)];
-        assert_eq!(question_to_record(&[q1, f1], Some(q1), &recorded).as_deref(), Some(f1));
+        assert_eq!(
+            question_to_record(&[q1, f1], Some(q1), &recorded).as_deref(),
+            Some(f1)
+        );
         // Read again with both on the record: nothing new.
         let both = vec![plain(q1), plain(f1)];
         assert_eq!(question_to_record(&[q1, f1], Some(q1), &both), None);
         // A wording that differs only in case and punctuation is the same ask.
         assert_eq!(
-            question_to_record(&["walk me through the orchestration layer"], None, &recorded),
+            question_to_record(
+                &["walk me through the orchestration layer"],
+                None,
+                &recorded
+            ),
             None
         );
         // Two asks at once, neither recorded: one turn holding both.

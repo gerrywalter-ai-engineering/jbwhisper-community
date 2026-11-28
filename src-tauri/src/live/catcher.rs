@@ -41,7 +41,8 @@ pub const fn interview_route(avatar_active: bool, own_voice_on: bool) -> Intervi
 /// (GPT-Live's words are spoken in it as they come). The drafted route is
 /// kept for comparison (`JBW_ROUTE=drafted`).
 pub fn route_now() -> InterviewRoute {
-    let drafted = std::env::var("JBW_ROUTE").is_ok_and(|route| route.eq_ignore_ascii_case("drafted"));
+    let drafted =
+        std::env::var("JBW_ROUTE").is_ok_and(|route| route.eq_ignore_ascii_case("drafted"));
     if drafted {
         interview_route(crate::avatar::is_active(), crate::avatar::own_voice_on())
     } else {
@@ -146,7 +147,8 @@ impl QuestionCatcher {
         }
         if self.text.is_empty() {
             if let Some((last, at)) = &self.last {
-                if !self.answer_started && now.saturating_sub(*at) <= MERGE_MS && !is_farewell(last) {
+                if !self.answer_started && now.saturating_sub(*at) <= MERGE_MS && !is_farewell(last)
+                {
                     self.text.clone_from(last);
                     self.merging = true;
                 }
@@ -188,13 +190,17 @@ impl QuestionCatcher {
         }
         // The final arrives a little after the speech stopped; a stop from an
         // earlier utterance says nothing about this one.
-        let quiet_since = if self.stopped_at > 0 && self.heard_at.saturating_sub(self.stopped_at) <= MERGE_MS
-        {
-            self.stopped_at
+        let quiet_since =
+            if self.stopped_at > 0 && self.heard_at.saturating_sub(self.stopped_at) <= MERGE_MS {
+                self.stopped_at
+            } else {
+                self.heard_at
+            };
+        let wait = if self.text.ends_with('?') {
+            QUICK_MS
         } else {
-            self.heard_at
+            self.settle_ms
         };
-        let wait = if self.text.ends_with('?') { QUICK_MS } else { self.settle_ms };
         if self.speaking_since.is_none() && now < quiet_since + wait {
             return None;
         }
@@ -246,24 +252,128 @@ fn words(text: &str) -> Vec<String> {
 pub fn looks_like_question(text: &str) -> bool {
     const STARTS: &[&str] = &[
         // English question words, auxiliaries and requests.
-        "what", "what's", "whats", "why", "how", "how's", "when", "where", "which", "who", "whom",
-        "whose", "can", "could", "would", "will", "do", "does", "did", "is", "are", "was", "were",
-        "have", "has", "had", "should", "shall", "may", "might", "tell", "describe", "explain",
-        "walk", "give", "name", "compare", "design", "implement", "write", "imagine", "suppose",
-        "talk", "share", "define", "list", "show", "sketch", "outline", "elaborate", "discuss",
-        "introduce", "summarize", "summarise", "please",
+        "what",
+        "what's",
+        "whats",
+        "why",
+        "how",
+        "how's",
+        "when",
+        "where",
+        "which",
+        "who",
+        "whom",
+        "whose",
+        "can",
+        "could",
+        "would",
+        "will",
+        "do",
+        "does",
+        "did",
+        "is",
+        "are",
+        "was",
+        "were",
+        "have",
+        "has",
+        "had",
+        "should",
+        "shall",
+        "may",
+        "might",
+        "tell",
+        "describe",
+        "explain",
+        "walk",
+        "give",
+        "name",
+        "compare",
+        "design",
+        "implement",
+        "write",
+        "imagine",
+        "suppose",
+        "talk",
+        "share",
+        "define",
+        "list",
+        "show",
+        "sketch",
+        "outline",
+        "elaborate",
+        "discuss",
+        "introduce",
+        "summarize",
+        "summarise",
+        "please",
         // German.
-        "was", "warum", "wieso", "weshalb", "wie", "wann", "wo", "woran", "worauf", "womit",
-        "welche", "welcher", "welches", "welchen", "wer", "wen", "wem", "können", "könnten",
-        "kannst", "könntest", "würden", "würdest", "haben", "hast", "hatten", "sind", "bist",
-        "ist", "gibt", "erzählen", "erzähl", "erzählt", "beschreiben", "beschreib", "erklären",
-        "erklär", "nennen", "nenn", "vergleichen", "entwerfen", "stellen", "geben", "gib",
-        "zeigen", "skizzieren", "schildern", "bitte",
+        "was",
+        "warum",
+        "wieso",
+        "weshalb",
+        "wie",
+        "wann",
+        "wo",
+        "woran",
+        "worauf",
+        "womit",
+        "welche",
+        "welcher",
+        "welches",
+        "welchen",
+        "wer",
+        "wen",
+        "wem",
+        "können",
+        "könnten",
+        "kannst",
+        "könntest",
+        "würden",
+        "würdest",
+        "haben",
+        "hast",
+        "hatten",
+        "sind",
+        "bist",
+        "ist",
+        "gibt",
+        "erzählen",
+        "erzähl",
+        "erzählt",
+        "beschreiben",
+        "beschreib",
+        "erklären",
+        "erklär",
+        "nennen",
+        "nenn",
+        "vergleichen",
+        "entwerfen",
+        "stellen",
+        "geben",
+        "gib",
+        "zeigen",
+        "skizzieren",
+        "schildern",
+        "bitte",
     ];
     const ASKS: &[&str] = &[
-        "like to hear", "like you to", "like to know", "want to know", "interested in hearing",
-        "curious", "your experience", "möchte gern", "möchte wissen", "möchte hören",
-        "würde mich interessieren", "mich würde interessieren", "würde interessieren", "interessiert mich", "ihre erfahrung", "deine erfahrung",
+        "like to hear",
+        "like you to",
+        "like to know",
+        "want to know",
+        "interested in hearing",
+        "curious",
+        "your experience",
+        "möchte gern",
+        "möchte wissen",
+        "möchte hören",
+        "würde mich interessieren",
+        "mich würde interessieren",
+        "würde interessieren",
+        "interessiert mich",
+        "ihre erfahrung",
+        "deine erfahrung",
     ];
     if text.trim_end().ends_with('?') {
         return true;
@@ -293,7 +403,20 @@ pub fn looks_like_question(text: &str) -> bool {
                     .map(|word| word.trim_matches(|ch: char| !ch.is_alphanumeric() && ch != '\''));
                 matches!(
                     words.next(),
-                    Some("so" | "okay" | "ok" | "and" | "now" | "also" | "then" | "und" | "also," | "jetzt" | "dann" | "gut" | "alright")
+                    Some(
+                        "so" | "okay"
+                            | "ok"
+                            | "and"
+                            | "now"
+                            | "also"
+                            | "then"
+                            | "und"
+                            | "also,"
+                            | "jetzt"
+                            | "dann"
+                            | "gut"
+                            | "alright"
+                    )
                 ) && words.next().is_some_and(|second| STARTS.contains(&second))
             })
 }
@@ -304,12 +427,36 @@ pub fn looks_like_question(text: &str) -> bool {
 /// interviewer was left without an answer.
 pub fn is_farewell(text: &str) -> bool {
     const PHRASES: &[&str] = &[
-        "auf wiedersehen", "wiedersehen", "tschüss", "tschüs", "ciao", "bye", "goodbye", "good bye",
-        "see you", "bis bald", "bis dann", "bis später", "schönen tag", "schönen abend",
-        "schönes wochenende", "nice day", "nice weekend", "great day", "thank you for your time",
-        "thanks for your time", "danke für das gespräch", "danke für ihre zeit", "danke für deine zeit",
-        "dank für das gespräch", "thank you for the interview", "thanks for the interview",
-        "danke für das interview", "wir melden uns", "we'll be in touch", "we will be in touch",
+        "auf wiedersehen",
+        "wiedersehen",
+        "tschüss",
+        "tschüs",
+        "ciao",
+        "bye",
+        "goodbye",
+        "good bye",
+        "see you",
+        "bis bald",
+        "bis dann",
+        "bis später",
+        "schönen tag",
+        "schönen abend",
+        "schönes wochenende",
+        "nice day",
+        "nice weekend",
+        "great day",
+        "thank you for your time",
+        "thanks for your time",
+        "danke für das gespräch",
+        "danke für ihre zeit",
+        "danke für deine zeit",
+        "dank für das gespräch",
+        "thank you for the interview",
+        "thanks for the interview",
+        "danke für das interview",
+        "wir melden uns",
+        "we'll be in touch",
+        "we will be in touch",
     ];
     let lower = text.to_lowercase();
     PHRASES.iter().any(|phrase| lower.contains(phrase))
@@ -318,21 +465,69 @@ pub fn is_farewell(text: &str) -> bool {
 /// A greeting ("Hallo", "Guten Morgen", "Nice to meet you"): answered.
 pub fn is_greeting(text: &str) -> bool {
     const PHRASES: &[&str] = &[
-        "guten morgen", "guten tag", "good morning", "good afternoon", "good evening",
-        "nice to meet you", "schön dich", "schön sie", "freut mich", "herzlich willkommen", "welcome",
+        "guten morgen",
+        "guten tag",
+        "good morning",
+        "good afternoon",
+        "good evening",
+        "nice to meet you",
+        "schön dich",
+        "schön sie",
+        "freut mich",
+        "herzlich willkommen",
+        "welcome",
     ];
     let lower = text.to_lowercase();
     PHRASES.iter().any(|phrase| lower.contains(phrase))
-        || matches!(words(text).first().map(String::as_str), Some("hallo" | "hello" | "hey" | "hi" | "servus" | "moin"))
+        || matches!(
+            words(text).first().map(String::as_str),
+            Some("hallo" | "hello" | "hey" | "hi" | "servus" | "moin")
+        )
 }
 
 /// "Okay, great." — a reaction, not a question.
 pub fn is_acknowledgement(text: &str) -> bool {
     const FILLERS: &[&str] = &[
-        "ok", "okay", "mhm", "mm", "hmm", "hm", "right", "yes", "yeah", "yep", "ja", "gut",
-        "genau", "alles", "klar", "super", "great", "thanks", "thank", "you", "danke", "cool",
-        "good", "sure", "uh", "um", "äh", "ähm", "aha", "nice", "perfect", "perfekt", "prima",
-        "verstehe", "understood", "i", "see", "schön", "toll", "sehr",
+        "ok",
+        "okay",
+        "mhm",
+        "mm",
+        "hmm",
+        "hm",
+        "right",
+        "yes",
+        "yeah",
+        "yep",
+        "ja",
+        "gut",
+        "genau",
+        "alles",
+        "klar",
+        "super",
+        "great",
+        "thanks",
+        "thank",
+        "you",
+        "danke",
+        "cool",
+        "good",
+        "sure",
+        "uh",
+        "um",
+        "äh",
+        "ähm",
+        "aha",
+        "nice",
+        "perfect",
+        "perfekt",
+        "prima",
+        "verstehe",
+        "understood",
+        "i",
+        "see",
+        "schön",
+        "toll",
+        "sehr",
     ];
     let words = words(text);
     !words.is_empty() && words.iter().all(|word| FILLERS.contains(&word.as_str()))
@@ -340,12 +535,13 @@ pub fn is_acknowledgement(text: &str) -> bool {
 
 /// Words too common to tell an echo from a new sentence ("the", "you", "und").
 const COMMON: &[&str] = &[
-    "the", "and", "you", "for", "are", "was", "were", "with", "that", "this", "have", "has", "had", "not", "but",
-    "can", "will", "would", "your", "our", "they", "them", "then", "than", "what", "when", "how", "who", "why",
-    "about", "into", "from", "there", "here", "just", "also", "very", "okay", "yes", "thank", "thanks", "now",
-    "der", "die", "das", "und", "ich", "sie", "wir", "ihr", "ist", "sind", "war", "mit", "für", "auf", "den",
-    "dem", "des", "ein", "eine", "einen", "nicht", "auch", "noch", "wie", "was", "dass", "aber", "oder", "bei",
-    "von", "zum", "zur", "jetzt", "danke", "gut", "ganz", "sehr", "mal", "hier", "dann",
+    "the", "and", "you", "for", "are", "was", "were", "with", "that", "this", "have", "has", "had",
+    "not", "but", "can", "will", "would", "your", "our", "they", "them", "then", "than", "what",
+    "when", "how", "who", "why", "about", "into", "from", "there", "here", "just", "also", "very",
+    "okay", "yes", "thank", "thanks", "now", "der", "die", "das", "und", "ich", "sie", "wir",
+    "ihr", "ist", "sind", "war", "mit", "für", "auf", "den", "dem", "des", "ein", "eine", "einen",
+    "nicht", "auch", "noch", "wie", "was", "dass", "aber", "oder", "bei", "von", "zum", "zur",
+    "jetzt", "danke", "gut", "ganz", "sehr", "mal", "hier", "dann",
 ];
 
 /// The words that say something: longer than two letters and not common.
@@ -396,8 +592,8 @@ pub fn speakable(text: &str, german: bool) -> String {
         let ch = chars[index];
         let next = chars.get(index + 1).copied();
         match ch {
-            '(' | ')' | '[' | ']' | '{' | '}' | '<' | '>' | '*' | '#' | '_' | '~' | '`' | '|' | '"' | '„' | '“'
-            | '”' | '«' | '»' | '•' | '^' | '\\' => out.push(' '),
+            '(' | ')' | '[' | ']' | '{' | '}' | '<' | '>' | '*' | '#' | '_' | '~' | '`' | '|'
+            | '"' | '„' | '“' | '”' | '«' | '»' | '•' | '^' | '\\' => out.push(' '),
             '/' => out.push_str(", "),
             '&' => out.push_str(if german { " und " } else { " and " }),
             '→' | '⇒' | '←' => out.push_str(", "),
@@ -423,7 +619,16 @@ pub fn speakable(text: &str, german: bool) -> String {
     // Tidy the spacing the replacements left: no space before punctuation, no
     // doubled commas.
     let mut tidy = out.split_whitespace().collect::<Vec<_>>().join(" ");
-    for (from, to) in [(" ,", ","), (" .", "."), (" !", "!"), (" ?", "?"), (" :", ":"), (" ;", ";"), (",,", ","), (", ,", ",")] {
+    for (from, to) in [
+        (" ,", ","),
+        (" .", "."),
+        (" !", "!"),
+        (" ?", "?"),
+        (" :", ":"),
+        (" ;", ";"),
+        (",,", ","),
+        (", ,", ","),
+    ] {
         while tidy.contains(from) {
             tidy = tidy.replace(from, to);
         }
@@ -438,16 +643,36 @@ mod tests {
     #[test]
     fn only_the_own_voice_needs_drafted_answers() {
         assert_eq!(interview_route(true, true), InterviewRoute::Drafted);
-        assert_eq!(interview_route(true, false), InterviewRoute::GptLive, "avatar with GPT-Live's voice: direct");
-        assert_eq!(interview_route(false, true), InterviewRoute::GptLive, "no avatar: GPT-Live answers as before");
+        assert_eq!(
+            interview_route(true, false),
+            InterviewRoute::GptLive,
+            "avatar with GPT-Live's voice: direct"
+        );
+        assert_eq!(
+            interview_route(false, true),
+            InterviewRoute::GptLive,
+            "no avatar: GPT-Live answers as before"
+        );
         assert_eq!(interview_route(false, false), InterviewRoute::GptLive);
     }
 
     #[test]
     fn the_own_voice_speaks_when_ready_and_gpt_live_steps_in_otherwise() {
-        assert_eq!(answer_voice(true, true), AnswerVoice::Own, "GPT-Live is not heard");
-        assert_eq!(answer_voice(true, false), AnswerVoice::GptLive, "warming up or failed: never silent");
-        assert_eq!(answer_voice(false, true), AnswerVoice::GptLive, "switched off");
+        assert_eq!(
+            answer_voice(true, true),
+            AnswerVoice::Own,
+            "GPT-Live is not heard"
+        );
+        assert_eq!(
+            answer_voice(true, false),
+            AnswerVoice::GptLive,
+            "warming up or failed: never silent"
+        );
+        assert_eq!(
+            answer_voice(false, true),
+            AnswerVoice::GptLive,
+            "switched off"
+        );
         assert_eq!(answer_voice(false, false), AnswerVoice::GptLive);
     }
 
@@ -510,11 +735,17 @@ mod tests {
         // Live 2026-11-23: the interviewer's clip read the answer out too.
         let mut catcher = QuestionCatcher::new(900);
         catcher.speech_stopped(1_000);
-        catcher.heard("What is multi-threading in Java, and how is it implemented?", 1_200);
+        catcher.heard(
+            "What is multi-threading in Java, and how is it implemented?",
+            1_200,
+        );
         assert!(catcher.due(1_300).is_some());
         catcher.answer_started();
         catcher.speech_stopped(6_000);
-        catcher.heard("Multi-threading allows multiple threads to execute simultaneously.", 6_300);
+        catcher.heard(
+            "Multi-threading allows multiple threads to execute simultaneously.",
+            6_300,
+        );
         assert_eq!(catcher.due(8_000), None);
     }
 
@@ -553,7 +784,10 @@ mod tests {
         catcher.speech_stopped(5_000);
         catcher.heard("How do consumers recover after a crash?", 5_300);
         let caught = catcher.due(5_300).expect("asked");
-        assert_eq!(caught.question, "Let's talk about Kafka. How do consumers recover after a crash?");
+        assert_eq!(
+            caught.question,
+            "Let's talk about Kafka. How do consumers recover after a crash?"
+        );
     }
 
     #[test]
@@ -618,7 +852,9 @@ mod tests {
         catcher.heard("So who was there? What was the goal?", 2_400);
         catcher.speech_started(2_600);
         assert_eq!(catcher.due(3_000), None, "not at once");
-        let caught = catcher.due(2_400 + ASKED_WHILE_TALKING_MS).expect("asked while talking on");
+        let caught = catcher
+            .due(2_400 + ASKED_WHILE_TALKING_MS)
+            .expect("asked while talking on");
         assert_eq!(caught.question, "So who was there? What was the goal?");
         // What follows before the answer is heard joins it.
         catcher.speech_stopped(4_500);
@@ -634,7 +870,11 @@ mod tests {
         catcher.heard("Let's talk about Kafka.", 1_200);
         catcher.speech_started(1_500);
         assert_eq!(catcher.due(10_000), None);
-        assert_eq!(catcher.take_skipped(), None, "still waiting, nothing skipped yet");
+        assert_eq!(
+            catcher.take_skipped(),
+            None,
+            "still waiting, nothing skipped yet"
+        );
     }
 
     #[test]
@@ -642,7 +882,9 @@ mod tests {
         let mut catcher = QuestionCatcher::new(900);
         catcher.heard("We're almost there.", 0);
         assert_eq!(catcher.due(2_000), None);
-        assert!(catcher.take_skipped().is_some_and(|why| why.contains("remark")));
+        assert!(catcher
+            .take_skipped()
+            .is_some_and(|why| why.contains("remark")));
         assert_eq!(catcher.take_skipped(), None, "once");
     }
 
@@ -665,7 +907,11 @@ mod tests {
         assert!(!is_echo("Bye-bye.", answer, true));
         assert!(!is_echo("You still there?", answer, true));
         // The real echo, back through the call.
-        assert!(is_echo("I built the planning service for the call routing", answer, true));
+        assert!(is_echo(
+            "I built the planning service for the call routing",
+            answer,
+            true
+        ));
         assert!(is_echo("DBot.", answer, true));
     }
 
@@ -673,7 +919,10 @@ mod tests {
     fn goodbyes_and_greetings_are_answered() {
         // Live 2026-11-24: taken for remarks and reactions, not answered.
         for (said, expected) in [
-            ("Okay, ich danke dir. Ich wünsche noch einen schönen Tag.", true),
+            (
+                "Okay, ich danke dir. Ich wünsche noch einen schönen Tag.",
+                true,
+            ),
             ("Auf Wiedersehen.", true),
             ("Ciao", true),
             ("Thank you for your time, have a nice day.", true),
@@ -685,25 +934,49 @@ mod tests {
             assert_eq!(catcher.due(2_000).is_some(), expected, "{said}");
         }
         assert!(is_farewell("Ciao"));
-        assert!(!is_farewell("Danke."), "a thank-you mid-interview is no goodbye");
+        assert!(
+            !is_farewell("Danke."),
+            "a thank-you mid-interview is no goodbye"
+        );
         assert!(!is_greeting("Okay, kein Problem."));
         // A goodbye does not join the next question.
         let mut catcher = QuestionCatcher::new(900);
         catcher.heard("Auf Wiedersehen.", 0);
         assert!(catcher.due(2_000).is_some());
         catcher.heard("What is Kafka?", 3_000);
-        assert_eq!(catcher.due(4_000).map(|caught| caught.question), Some("What is Kafka?".to_owned()));
+        assert_eq!(
+            catcher.due(4_000).map(|caught| caught.question),
+            Some("What is Kafka?".to_owned())
+        );
     }
 
     #[test]
     fn special_characters_are_never_spoken() {
-        assert_eq!(speakable("At DBot / Alpega I led the team.", false), "At DBot, Alpega I led the team.");
-        assert_eq!(speakable("We used the o1 model (o1) for it.", false), "We used the o1 model o1 for it.");
-        assert_eq!(speakable("Kafka & Redis -> faster.", false), "Kafka and Redis, faster.");
+        assert_eq!(
+            speakable("At DBot / Alpega I led the team.", false),
+            "At DBot, Alpega I led the team."
+        );
+        assert_eq!(
+            speakable("We used the o1 model (o1) for it.", false),
+            "We used the o1 model o1 for it."
+        );
+        assert_eq!(
+            speakable("Kafka & Redis -> faster.", false),
+            "Kafka and Redis, faster."
+        );
         assert_eq!(speakable("Kafka & Redis", true), "Kafka und Redis");
-        assert_eq!(speakable("**Fast** and #simple [here]", false), "Fast and simple here");
-        assert_eq!(speakable("I'm sure, geht's gut.", false), "I'm sure, geht's gut.");
-        assert_eq!(speakable("Ein \"Plan\" für Q1/Q2", true), "Ein Plan für Q1, Q2");
+        assert_eq!(
+            speakable("**Fast** and #simple [here]", false),
+            "Fast and simple here"
+        );
+        assert_eq!(
+            speakable("I'm sure, geht's gut.", false),
+            "I'm sure, geht's gut."
+        );
+        assert_eq!(
+            speakable("Ein \"Plan\" für Q1/Q2", true),
+            "Ein Plan für Q1, Q2"
+        );
     }
 
     #[test]
@@ -711,20 +984,47 @@ mod tests {
         let answer = "Encapsulation means a class keeps its state private and exposes behaviour \
                       through methods, so invariants hold.";
         // While it plays: the transcription of the own voice.
-        assert!(is_echo("a class keeps its state private and exposes behaviour", answer, true));
-        assert!(is_echo("Encapsulation.", answer, true), "a fragment of the answer while it plays");
+        assert!(is_echo(
+            "a class keeps its state private and exposes behaviour",
+            answer,
+            true
+        ));
+        assert!(
+            is_echo("Encapsulation.", answer, true),
+            "a fragment of the answer while it plays"
+        );
         // A real interruption while it plays.
-        assert!(!is_echo("Sorry, can you give a concrete example from your work?", answer, true));
+        assert!(!is_echo(
+            "Sorry, can you give a concrete example from your work?",
+            answer,
+            true
+        ));
         // Long after: only a near repeat is the echo.
-        assert!(is_echo("Encapsulation means a class keeps its state private", answer, false));
-        assert!(!is_echo("What does encapsulation mean for testing?", answer, false));
+        assert!(is_echo(
+            "Encapsulation means a class keeps its state private",
+            answer,
+            false
+        ));
+        assert!(!is_echo(
+            "What does encapsulation mean for testing?",
+            answer,
+            false
+        ));
         assert!(!is_echo("What is polymorphism?", answer, false));
     }
 
     #[test]
     fn german_echo_is_recognised_too() {
         let answer = "Kapselung bedeutet, dass eine Klasse ihren Zustand privat hält.";
-        assert!(is_echo("dass eine Klasse ihren Zustand privat hält", answer, true));
-        assert!(!is_echo("Was ist der Unterschied zu Vererbung?", answer, true));
+        assert!(is_echo(
+            "dass eine Klasse ihren Zustand privat hält",
+            answer,
+            true
+        ));
+        assert!(!is_echo(
+            "Was ist der Unterschied zu Vererbung?",
+            answer,
+            true
+        ));
     }
 }

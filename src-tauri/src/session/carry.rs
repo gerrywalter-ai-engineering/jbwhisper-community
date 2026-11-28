@@ -60,7 +60,9 @@ impl Carried {
                 .file_stem()
                 .map(|stem| stem.to_string_lossy().into_owned())
                 .unwrap_or_default(),
-            questions: asked(&self.state).map(|(question, _)| question.to_owned()).collect(),
+            questions: asked(&self.state)
+                .map(|(question, _)| question.to_owned())
+                .collect(),
             answered: asked(&self.state)
                 .filter(|(_, answer)| !answer.is_empty())
                 .count(),
@@ -169,10 +171,7 @@ mod tests {
     use std::sync::Arc;
 
     fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "sb-carry-{name}-{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("sb-carry-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
     }
@@ -228,13 +227,21 @@ mod tests {
         let dir = temp_dir("continue");
         write_training(&dir, "training-2026-11-15-090000");
         let earlier = previous_training(&dir).expect("previous");
-        let last = earlier.events.iter().map(SessionEvent::at_ms).max().unwrap_or(0);
+        let last = earlier
+            .events
+            .iter()
+            .map(SessionEvent::at_ms)
+            .max()
+            .unwrap_or(0);
 
         let store = Arc::new(
             SessionStore::continuing(&dir, "training-2026-11-15-110000", &earlier.events)
                 .expect("continued"),
         );
-        assert!(store.elapsed_ms() > last, "new events sort after the old ones");
+        assert!(
+            store.elapsed_ms() > last,
+            "new events sort after the old ones"
+        );
         let repo = InterviewRepo::new();
         repo.restore(&earlier.events, Some(Arc::clone(&store)));
         let next = repo.open_turn(
@@ -267,7 +274,11 @@ mod tests {
         let carried = with_carry(&prompt, Some(&note), guard);
         assert!(carried.ends_with(guard));
         assert!(carried.contains("rate limiter"));
-        assert_eq!(with_carry(&prompt, None, guard), prompt, "blank start: unchanged");
+        assert_eq!(
+            with_carry(&prompt, None, guard),
+            prompt,
+            "blank start: unchanged"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

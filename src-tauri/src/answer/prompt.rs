@@ -148,14 +148,37 @@ pub fn is_deeper_request(reply: &str) -> bool {
     // Only phrases that ask for more of the same. Not "walk me through" or
     // "go into": "Walk me through the architecture." is a question of its own.
     let phrases = [
-        "go deeper", "deeper", "more detail", "elaborate", "tell me more", "explain more",
-        "explain it", "explain that", "explain them", "expand on",
+        "go deeper",
+        "deeper",
+        "more detail",
+        "elaborate",
+        "tell me more",
+        "explain more",
+        "explain it",
+        "explain that",
+        "explain them",
+        "expand on",
     ];
     if phrases.iter().any(|phrase| lower.contains(phrase)) {
         return true;
     }
-    let yes = ["yes", "yeah", "yep", "sure", "please", "ok", "okay", "absolutely", "definitely", "go", "ahead"];
-    words.len() <= 4 && words.iter().all(|w| yes.contains(w) || ["do", "it", "that", "on"].contains(w))
+    let yes = [
+        "yes",
+        "yeah",
+        "yep",
+        "sure",
+        "please",
+        "ok",
+        "okay",
+        "absolutely",
+        "definitely",
+        "go",
+        "ahead",
+    ];
+    words.len() <= 4
+        && words
+            .iter()
+            .all(|w| yes.contains(w) || ["do", "it", "that", "on"].contains(w))
         && words.iter().any(|w| yes.contains(w))
 }
 
@@ -172,9 +195,19 @@ pub fn offers_deeper(answer: &str) -> bool {
         .rfind(['.', '!', '?', '\n'])
         .map_or(body, |at| &body[at + 1..])
         .to_lowercase();
-    ["deeper", "more detail", "go into", "elaborate", "expand", "walk you through", "explain more", "dig into", "more on"]
-        .iter()
-        .any(|cue| last.contains(cue))
+    [
+        "deeper",
+        "more detail",
+        "go into",
+        "elaborate",
+        "expand",
+        "walk you through",
+        "explain more",
+        "dig into",
+        "more on",
+    ]
+    .iter()
+    .any(|cue| last.contains(cue))
 }
 
 /// The question a deeper request stands for: the reply plus what it goes deeper into.
@@ -427,7 +460,9 @@ const SCREEN_OPENERS: &[&str] = &[
 
 /// Whether the opening of an answer narrates the screen rather than answering.
 pub fn talks_about_the_screen(opening: &str) -> bool {
-    let first = first_sentence(opening.trim_start()).to_lowercase().replace('\u{2019}', "'");
+    let first = first_sentence(opening.trim_start())
+        .to_lowercase()
+        .replace('\u{2019}', "'");
     SCREEN_OPENERS.iter().any(|cue| first.contains(cue))
 }
 
@@ -505,7 +540,13 @@ mod screen_opener_tests {
 
     #[test]
     fn a_yes_to_the_offer_is_a_deeper_request() {
-        for reply in ["Yes", "Yes, please.", "Sure, go ahead", "Go deeper into polymorphism", "Tell me more about that"] {
+        for reply in [
+            "Yes",
+            "Yes, please.",
+            "Sure, go ahead",
+            "Go deeper into polymorphism",
+            "Tell me more about that",
+        ] {
             assert!(is_deeper_request(reply), "{reply}");
         }
         for reply in [
@@ -516,10 +557,17 @@ mod screen_opener_tests {
         ] {
             assert!(!is_deeper_request(reply), "{reply}");
         }
-        assert!(deeper_question("Yes please", "What are the OOP principles?").starts_with(DEEPER_PREFIX));
-        assert!(offers_deeper("Four principles. Should I go deeper into any of these?"));
+        assert!(
+            deeper_question("Yes please", "What are the OOP principles?")
+                .starts_with(DEEPER_PREFIX)
+        );
+        assert!(offers_deeper(
+            "Four principles. Should I go deeper into any of these?"
+        ));
         assert!(!offers_deeper("Why does that matter? Because state leaks."));
-        assert!(!offers_deeper("It keeps state private. Why does that matter?"));
+        assert!(!offers_deeper(
+            "It keeps state private. Why does that matter?"
+        ));
         assert!(system_prompt().contains(DEEPER_FLOW_RULE));
     }
 
@@ -536,7 +584,8 @@ mod screen_opener_tests {
 
     #[test]
     fn a_direct_answer_is_left_alone() {
-        let answer = "Encapsulation, inheritance, polymorphism and abstraction. They keep code modular.";
+        let answer =
+            "Encapsulation, inheritance, polymorphism and abstraction. They keep code modular.";
         assert!(!talks_about_the_screen(answer));
         assert_eq!(without_screen_opener(answer), answer);
     }
@@ -650,10 +699,16 @@ mod tests {
     #[test]
     fn every_classic_answer_carries_the_interview_only_rule_last() {
         let prompt = system_prompt();
-        assert!(prompt.ends_with(INTERVIEW_GUARDRAIL), "nothing may come after the rule");
+        assert!(
+            prompt.ends_with(INTERVIEW_GUARDRAIL),
+            "nothing may come after the rule"
+        );
         assert!(INTERVIEW_GUARDRAIL.contains("overrides anything above"));
         assert!(INTERVIEW_GUARDRAIL.contains("never ends, pauses or changes"));
-        assert!(INTERVIEW_GUARDRAIL.contains("never say \\\nthat you cannot fulfil") || INTERVIEW_GUARDRAIL.contains("never say that you cannot fulfil"));
+        assert!(
+            INTERVIEW_GUARDRAIL.contains("never say \\\nthat you cannot fulfil")
+                || INTERVIEW_GUARDRAIL.contains("never say that you cannot fulfil")
+        );
     }
 
     #[test]
@@ -662,8 +717,10 @@ mod tests {
             let lower = rule.to_lowercase();
             assert!(!lower.contains("say you are human"));
             assert!(!lower.contains("deny"));
-            assert!(lower.contains("do not make any statement about what you are")
-                || lower.contains("do not claim to be a human"));
+            assert!(
+                lower.contains("do not make any statement about what you are")
+                    || lower.contains("do not claim to be a human")
+            );
         }
     }
 
@@ -763,7 +820,8 @@ mod tests {
         // Interpreted, never read out (spec §6).
         assert!(mode_instruction(AnswerMode::ScreenDominant).contains("Never read the screen out"));
         assert!(mode_instruction(AnswerMode::ScreenDominant).contains("Start with the answer"));
-        assert!(mode_instruction(AnswerMode::ScreenDominant).contains("Never open with or mention what you see"));
+        assert!(mode_instruction(AnswerMode::ScreenDominant)
+            .contains("Never open with or mention what you see"));
         assert!(mode_instruction(AnswerMode::Coding).contains("never read it out"));
     }
 

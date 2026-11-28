@@ -235,7 +235,9 @@ impl AppState {
             } else {
                 config.billing.usable_base_url()
             }),
-            entitlements: Arc::new(crate::entitlements::Entitlements::new(&config.auth.resolved().issuer)),
+            entitlements: Arc::new(crate::entitlements::Entitlements::new(
+                &config.auth.resolved().issuer,
+            )),
             build: BuildInfo::current(),
             started_at: SystemTime::now(),
             audio: AudioEngine::new(),

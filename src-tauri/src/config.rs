@@ -963,7 +963,12 @@ impl Default for EnhanceParts {
     fn default() -> Self {
         // "sharp" stays off: MuseTalk's full decoder needs 263 % of real time
         // on Kaggle's T4 x2 (bench 2026-11-22); detail and crisp carry it.
-        Self { sharp: false, detail: true, crisp: true, smooth: false }
+        Self {
+            sharp: false,
+            detail: true,
+            crisp: true,
+            smooth: false,
+        }
     }
 }
 

@@ -98,7 +98,9 @@ pub fn classify(name: &str, mime: Option<&str>) -> Result<AttachmentKind> {
     }
 
     Err(AppError::validation(if extension.is_empty() {
-        format!("`{name}` has no file type this can read. Images, PDFs and text files are supported.")
+        format!(
+            "`{name}` has no file type this can read. Images, PDFs and text files are supported."
+        )
     } else {
         format!(
             "`.{extension}` files are not supported here. Images (PNG, JPG, WebP, GIF, BMP), \
@@ -305,7 +307,10 @@ pub fn cap_chars(text: &str, limit: usize) -> (String, bool) {
         return (text.to_owned(), false);
     }
     let kept: String = text.chars().take(limit).collect();
-    (format!("{kept}\n[… the rest was cut to keep the request small]"), true)
+    (
+        format!("{kept}\n[… the rest was cut to keep the request small]"),
+        true,
+    )
 }
 
 /// A one-line summary of a text attachment, for the question when none was
@@ -323,7 +328,14 @@ fn cap_plain(text: &str, limit: usize) -> (String, bool) {
     if text.chars().count() <= limit {
         (text.to_owned(), false)
     } else {
-        (text.chars().take(limit).collect::<String>().trim_end().to_owned(), true)
+        (
+            text.chars()
+                .take(limit)
+                .collect::<String>()
+                .trim_end()
+                .to_owned(),
+            true,
+        )
     }
 }
 
@@ -348,7 +360,10 @@ mod tests {
     #[test]
     fn files_are_classified_by_extension_first() {
         assert_eq!(classify("shot.PNG", None).unwrap(), AttachmentKind::Image);
-        assert_eq!(classify("photo.jpeg", Some("text/plain")).unwrap(), AttachmentKind::Image);
+        assert_eq!(
+            classify("photo.jpeg", Some("text/plain")).unwrap(),
+            AttachmentKind::Image
+        );
         assert_eq!(classify("task.pdf", None).unwrap(), AttachmentKind::Pdf);
         assert_eq!(classify("notes.md", None).unwrap(), AttachmentKind::Text);
         assert_eq!(classify("solution.rs", None).unwrap(), AttachmentKind::Text);
@@ -357,9 +372,18 @@ mod tests {
 
     #[test]
     fn a_clipboard_image_without_a_name_is_classified_by_mime() {
-        assert_eq!(classify("image", Some("image/png")).unwrap(), AttachmentKind::Image);
-        assert_eq!(classify("blob", Some("application/pdf")).unwrap(), AttachmentKind::Pdf);
-        assert_eq!(classify("clip", Some("text/plain")).unwrap(), AttachmentKind::Text);
+        assert_eq!(
+            classify("image", Some("image/png")).unwrap(),
+            AttachmentKind::Image
+        );
+        assert_eq!(
+            classify("blob", Some("application/pdf")).unwrap(),
+            AttachmentKind::Pdf
+        );
+        assert_eq!(
+            classify("clip", Some("text/plain")).unwrap(),
+            AttachmentKind::Text
+        );
     }
 
     #[test]
@@ -384,7 +408,10 @@ mod tests {
         assert!(check_size(AttachmentKind::Pdf, MAX_PDF_BYTES).is_ok());
         assert!(check_size(AttachmentKind::Pdf, MAX_PDF_BYTES + 1).is_err());
         assert!(check_size(AttachmentKind::Text, MAX_TEXT_BYTES + 1).is_err());
-        assert!(check_size(AttachmentKind::Text, 0).is_err(), "an empty file is refused");
+        assert!(
+            check_size(AttachmentKind::Text, 0).is_err(),
+            "an empty file is refused"
+        );
     }
 
     #[test]
@@ -409,7 +436,12 @@ mod tests {
         })
         .expect("loaded");
         match loaded {
-            LoadedAttachment::Text { text, kind, truncated, .. } => {
+            LoadedAttachment::Text {
+                text,
+                kind,
+                truncated,
+                ..
+            } => {
                 assert_eq!(text, "fn main() {}");
                 assert_eq!(kind, AttachmentKind::Text);
                 assert!(!truncated);
@@ -420,7 +452,8 @@ mod tests {
 
     #[test]
     fn a_binary_file_with_a_text_extension_is_refused() {
-        let error = from_bytes("data.txt".into(), AttachmentKind::Text, b"ab\0cd").expect_err("binary");
+        let error =
+            from_bytes("data.txt".into(), AttachmentKind::Text, b"ab\0cd").expect_err("binary");
         assert!(error.to_string().contains("binary"));
     }
 
@@ -432,7 +465,10 @@ mod tests {
             text: long,
         })
         .expect("loaded");
-        let LoadedAttachment::Text { text, truncated, .. } = loaded else {
+        let LoadedAttachment::Text {
+            text, truncated, ..
+        } = loaded
+        else {
             panic!("expected text");
         };
         assert!(truncated);
@@ -448,8 +484,8 @@ mod tests {
         };
         let mut doc = lopdf::Document::with_version("1.5");
         let pages = doc.new_object_id();
-        let font = doc
-            .add_object(dictionary! {"Type"=>"Font","Subtype"=>"Type1","BaseFont"=>"Helvetica"});
+        let font =
+            doc.add_object(dictionary! {"Type"=>"Font","Subtype"=>"Type1","BaseFont"=>"Helvetica"});
         let content = Content {
             operations: vec![
                 Operation::new("BT", vec![]),
@@ -486,7 +522,10 @@ mod tests {
             panic!("expected text");
         };
         assert_eq!(kind, AttachmentKind::Pdf);
-        assert!(text.contains("Reverse a linked list in place"), "got {text:?}");
+        assert!(
+            text.contains("Reverse a linked list in place"),
+            "got {text:?}"
+        );
     }
 
     #[test]
@@ -529,7 +568,10 @@ mod tests {
 
     #[test]
     fn a_question_is_trimmed_and_bounded() {
-        assert_eq!(clean_question(Some("  why?  ")).unwrap().as_deref(), Some("why?"));
+        assert_eq!(
+            clean_question(Some("  why?  ")).unwrap().as_deref(),
+            Some("why?")
+        );
         assert_eq!(clean_question(Some("   ")).unwrap(), None);
         assert!(clean_question(Some(&"q".repeat(MAX_QUESTION_CHARS + 1))).is_err());
     }

@@ -112,7 +112,9 @@ impl TrainingEvidence {
     /// Read a file's text: the JSON object, a JSON array, or one question per line.
     pub fn parse(text: &str, file_name: &str) -> Result<Self> {
         if text.len() > MAX_FILE_BYTES {
-            return Err(AppError::validation("the training evidence file is larger than 512 KB"));
+            return Err(AppError::validation(
+                "the training evidence file is larger than 512 KB",
+            ));
         }
         let text = text.trim_start_matches('\u{feff}').trim();
         let fallback_title = file_name
@@ -134,9 +136,19 @@ impl TrainingEvidence {
                     follow_ups: true,
                     questions: questions.into_iter().map(Into::into).collect(),
                 },
-                FileInput::Full { version, title, role, follow_ups, questions } => Self {
+                FileInput::Full {
                     version,
-                    title: if title.trim().is_empty() { fallback_title } else { title },
+                    title,
+                    role,
+                    follow_ups,
+                    questions,
+                } => Self {
+                    version,
+                    title: if title.trim().is_empty() {
+                        fallback_title
+                    } else {
+                        title
+                    },
                     role,
                     follow_ups,
                     questions: questions.into_iter().map(Into::into).collect(),
@@ -181,9 +193,12 @@ impl TrainingEvidence {
                 .map(|text| text.trim().to_owned())
                 .filter(|text| !text.is_empty());
         }
-        self.questions.retain(|question| !question.question.is_empty());
+        self.questions
+            .retain(|question| !question.question.is_empty());
         if self.questions.is_empty() {
-            return Err(AppError::validation("the training evidence file has no questions"));
+            return Err(AppError::validation(
+                "the training evidence file has no questions",
+            ));
         }
         if self.questions.len() > MAX_QUESTIONS {
             return Err(AppError::validation(format!(
@@ -193,8 +208,14 @@ impl TrainingEvidence {
         }
         let too_long = self.questions.iter().any(|question| {
             question.question.chars().count() > MAX_FIELD_CHARS
-                || question.evidence.as_deref().is_some_and(|text| text.chars().count() > MAX_FIELD_CHARS)
-                || question.follow_up.iter().any(|line| line.chars().count() > MAX_FIELD_CHARS)
+                || question
+                    .evidence
+                    .as_deref()
+                    .is_some_and(|text| text.chars().count() > MAX_FIELD_CHARS)
+                || question
+                    .follow_up
+                    .iter()
+                    .any(|line| line.chars().count() > MAX_FIELD_CHARS)
         });
         if too_long {
             return Err(AppError::validation(format!(
@@ -211,8 +232,17 @@ impl TrainingEvidence {
             file_name: file_name.to_owned(),
             questions: self.questions.len(),
             with_follow_ups: self.questions.iter().filter(|q| self.follows_up(q)).count(),
-            with_evidence: self.questions.iter().filter(|q| q.evidence.is_some()).count(),
-            preview: self.questions.iter().take(3).map(|q| q.question.clone()).collect(),
+            with_evidence: self
+                .questions
+                .iter()
+                .filter(|q| q.evidence.is_some())
+                .count(),
+            preview: self
+                .questions
+                .iter()
+                .take(3)
+                .map(|q| q.question.clone())
+                .collect(),
         }
     }
 
@@ -236,7 +266,12 @@ impl TrainingEvidence {
              answer is complete. Never say 'mm-hm' or answer the candidate's own offers; you \
              lead. After the last question, thank the candidate briefly and close the interview.\n",
         );
-        if let Some(role) = self.role.as_deref().map(str::trim).filter(|role| !role.is_empty()) {
+        if let Some(role) = self
+            .role
+            .as_deref()
+            .map(str::trim)
+            .filter(|role| !role.is_empty())
+        {
             script.push_str(&format!("\nThe role for this training: {role}.\n"));
         }
         if let Some(lang) = crate::language::chosen().or_else(|| self.language()) {
@@ -258,7 +293,10 @@ impl TrainingEvidence {
             } else if question.follow_up.is_empty() {
                 "follow-ups allowed".to_owned()
             } else {
-                format!("follow-ups allowed, for example: {}", question.follow_up.join(" / "))
+                format!(
+                    "follow-ups allowed, for example: {}",
+                    question.follow_up.join(" / ")
+                )
             };
             script.push_str(&format!("\n{}. {} [{rule}]", index + 1, question.question));
         }
@@ -270,7 +308,12 @@ impl TrainingEvidence {
     /// plan ("… Ask exactly these four questions …"), which then competed with
     /// this list and won (live training: Agent 01 asked the rate limiter).
     pub fn role_for(&self, configured: &str) -> String {
-        if let Some(role) = self.role.as_deref().map(str::trim).filter(|role| !role.is_empty()) {
+        if let Some(role) = self
+            .role
+            .as_deref()
+            .map(str::trim)
+            .filter(|role| !role.is_empty())
+        {
             return role.to_owned();
         }
         let first = configured
@@ -300,11 +343,14 @@ impl TrainingEvidence {
     /// Whether the questions are in more than one language.
     pub fn mixed_languages(&self) -> bool {
         let mut seen = None;
-        self.questions.iter().filter_map(|q| crate::language::detect(&q.question)).any(|lang| {
-            let different = seen.is_some_and(|first| first != lang);
-            seen.get_or_insert(lang);
-            different
-        })
+        self.questions
+            .iter()
+            .filter_map(|q| crate::language::detect(&q.question))
+            .any(|lang| {
+                let different = seen.is_some_and(|first| first != lang);
+                seen.get_or_insert(lang);
+                different
+            })
     }
 
     /// The listed question or follow-up this asked question is, as a key
@@ -325,7 +371,10 @@ impl TrainingEvidence {
             for (key, text) in candidates {
                 let own = words(text);
                 let shared = own.iter().filter(|word| asked_words.contains(word)).count();
-                if !own.is_empty() && shared * 5 >= own.len() * 3 && best.is_none_or(|(s, _, _)| shared > s) {
+                if !own.is_empty()
+                    && shared * 5 >= own.len() * 3
+                    && best.is_none_or(|(s, _, _)| shared > s)
+                {
                     best = Some((shared, key, text));
                 }
             }
@@ -361,8 +410,11 @@ impl TrainingEvidence {
                 let own = words(&question.question);
                 let shared = own.iter().filter(|word| asked_words.contains(word)).count();
                 // Most of the listed question's words were said.
-                (!own.is_empty() && shared * 5 >= own.len() * 3)
-                    .then_some((shared, question.question.as_str(), evidence))
+                (!own.is_empty() && shared * 5 >= own.len() * 3).then_some((
+                    shared,
+                    question.question.as_str(),
+                    evidence,
+                ))
             })
             .max_by_key(|(shared, _, _)| *shared)
             .map(|(_, question, evidence)| (question, evidence))
@@ -384,7 +436,10 @@ impl From<QuestionInput> for EvidenceQuestion {
 }
 
 fn words(text: &str) -> Vec<String> {
-    const SKIP: &[&str] = &["the", "and", "you", "your", "how", "what", "when", "with", "that", "this", "have", "ever", "most", "about", "tell"];
+    const SKIP: &[&str] = &[
+        "the", "and", "you", "your", "how", "what", "when", "with", "that", "this", "have", "ever",
+        "most", "about", "tell",
+    ];
     let mut out: Vec<String> = text
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| word.len() > 2)
@@ -412,7 +467,11 @@ mod tests {
 
     #[test]
     fn a_json_array_and_the_full_form_both_read() {
-        let list = TrainingEvidence::parse(r#"["How do you handle concurrent database operations?"]"#, "a.json").unwrap();
+        let list = TrainingEvidence::parse(
+            r#"["How do you handle concurrent database operations?"]"#,
+            "a.json",
+        )
+        .unwrap();
         assert_eq!(list.questions.len(), 1);
         let full = TrainingEvidence::parse(
             r#"{"version":1,"title":"Java","followUps":false,"questions":[
@@ -424,9 +483,17 @@ mod tests {
         .unwrap();
         assert_eq!(full.title, "Java");
         let summary = full.summary("b.json");
-        assert_eq!((summary.questions, summary.with_follow_ups, summary.with_evidence), (2, 1, 1));
+        assert_eq!(
+            (
+                summary.questions,
+                summary.with_follow_ups,
+                summary.with_evidence
+            ),
+            (2, 1, 1)
+        );
         let script = full.interviewer_script();
-        assert!(script.contains("1. Explain the internal workings of Spring transactions. [no follow-ups]"));
+        assert!(script
+            .contains("1. Explain the internal workings of Spring transactions. [no follow-ups]"));
         assert!(script.contains("When would you not use a saga?"));
     }
 
@@ -439,7 +506,9 @@ mod tests {
         .unwrap();
         let summary = example.summary("training-evidence.example.json");
         assert_eq!((summary.questions, summary.with_evidence), (4, 2));
-        assert!(example.interviewer_script().contains("Senior Java Engineer"));
+        assert!(example
+            .interviewer_script()
+            .contains("Senior Java Engineer"));
     }
 
     #[test]
@@ -451,7 +520,9 @@ mod tests {
         .unwrap();
         assert_eq!(mixed.language(), None);
         assert!(mixed.mixed_languages());
-        assert!(mixed.interviewer_script().contains("in the language it is written in"));
+        assert!(mixed
+            .interviewer_script()
+            .contains("in the language it is written in"));
         let german = TrainingEvidence::parse(r#"["Wie gehen Sie mit verteilten Transaktionen um?", "Was passiert, wenn Kafka-Consumer ausfallen?"]"#, "de.json").unwrap();
         assert_eq!(german.language(), Some(crate::language::Lang::German));
     }
@@ -464,23 +535,48 @@ mod tests {
             "de.json",
         )
         .unwrap();
-        assert_eq!(evidence.listed_text("Was war das schwierigste Produktionsproblem, das Sie jemals gelöst haben?").map(|(key, _)| key), Some(0));
-        assert_eq!(evidence.listed_text("Und wie haben Sie die eigentliche Ursache des Problems identifiziert?").map(|(key, _)| key), Some(1));
+        assert_eq!(
+            evidence
+                .listed_text(
+                    "Was war das schwierigste Produktionsproblem, das Sie jemals gelöst haben?"
+                )
+                .map(|(key, _)| key),
+            Some(0)
+        );
+        assert_eq!(
+            evidence
+                .listed_text(
+                    "Und wie haben Sie die eigentliche Ursache des Problems identifiziert?"
+                )
+                .map(|(key, _)| key),
+            Some(1)
+        );
         assert!(evidence.listed_text("Wie geht es Ihnen heute?").is_none());
     }
 
     #[test]
     fn a_question_plan_in_the_configured_role_is_not_used() {
-        let evidence = TrainingEvidence::parse(r#"["How do you handle concurrent database operations?"]"#, "a.json").unwrap();
+        let evidence = TrainingEvidence::parse(
+            r#"["How do you handle concurrent database operations?"]"#,
+            "a.json",
+        )
+        .unwrap();
         let configured = "Senior Java engineer and software architect. Ask exactly these four questions, in this order";
-        assert_eq!(evidence.role_for(configured), "Senior Java engineer and software architect");
-        assert!(evidence.interviewer_script().contains("replaces any other question list"));
+        assert_eq!(
+            evidence.role_for(configured),
+            "Senior Java engineer and software architect"
+        );
+        assert!(evidence
+            .interviewer_script()
+            .contains("replaces any other question list"));
     }
 
     #[test]
     fn bad_files_are_refused_with_a_reason() {
         assert!(TrainingEvidence::parse("{}", "x.json").is_err());
-        assert!(TrainingEvidence::parse(r#"{"version":2,"questions":["a b c"]}"#, "x.json").is_err());
+        assert!(
+            TrainingEvidence::parse(r#"{"version":2,"questions":["a b c"]}"#, "x.json").is_err()
+        );
         assert!(TrainingEvidence::parse("[]", "x.json").is_err());
         assert!(TrainingEvidence::parse("{not json", "x.json").is_err());
     }

@@ -970,7 +970,11 @@ mod tests {
             "Music (Steinberg UR22C)",
             Some("Music (Steinberg UR22C)"),
         ));
-        assert!(!may_follow("Music (Steinberg UR22C)", "Music (Steinberg UR22C)", None));
+        assert!(!may_follow(
+            "Music (Steinberg UR22C)",
+            "Music (Steinberg UR22C)",
+            None
+        ));
         assert!(!may_follow(
             "Speaker (Realtek(R) Audio)",
             "Music (Steinberg UR22C)",

@@ -45,12 +45,27 @@ const MAX_MINUTES: u32 = 11 * 60 + 40;
 /// The worker code travels inside the notebook (a few kB), exactly as
 /// `start.py` packs it, so a code change needs no dataset upload.
 const CODE: [(&str, &str); 7] = [
-    ("server.py", include_str!("../../../tools/live-avatar-worker/server.py")),
+    (
+        "server.py",
+        include_str!("../../../tools/live-avatar-worker/server.py"),
+    ),
     // Experimental own voice: the worker's side and the voice service.
-    ("own_voice.py", include_str!("../../../tools/live-avatar-worker/own_voice.py")),
-    ("tts_service.py", include_str!("../../../tools/live-avatar-worker/tts_service.py")),
-    ("engines/__init__.py", include_str!("../../../tools/live-avatar-worker/engines/__init__.py")),
-    ("engines/mock.py", include_str!("../../../tools/live-avatar-worker/engines/mock.py")),
+    (
+        "own_voice.py",
+        include_str!("../../../tools/live-avatar-worker/own_voice.py"),
+    ),
+    (
+        "tts_service.py",
+        include_str!("../../../tools/live-avatar-worker/tts_service.py"),
+    ),
+    (
+        "engines/__init__.py",
+        include_str!("../../../tools/live-avatar-worker/engines/__init__.py"),
+    ),
+    (
+        "engines/mock.py",
+        include_str!("../../../tools/live-avatar-worker/engines/mock.py"),
+    ),
     (
         "engines/musetalk_engine.py",
         include_str!("../../../tools/live-avatar-worker/engines/musetalk_engine.py"),
@@ -87,12 +102,20 @@ pub fn status() -> WorkerStatus {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone()
-        .unwrap_or(WorkerStatus { phase: Phase::Off, detail: "Not started".into() })
+        .unwrap_or(WorkerStatus {
+            phase: Phase::Off,
+            detail: "Not started".into(),
+        })
 }
 
 pub(crate) fn set(app: &AppHandle, phase: Phase, detail: impl Into<String>) {
-    let next = WorkerStatus { phase, detail: detail.into() };
-    let mut current = STATUS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let next = WorkerStatus {
+        phase,
+        detail: detail.into(),
+    };
+    let mut current = STATUS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if current.as_ref() == Some(&next) {
         return;
     }
@@ -158,10 +181,14 @@ fn token() -> Result<String> {
     if let Ok(value) = std::env::var("KAGGLE_API_TOKEN") {
         let value = value.trim().to_owned();
         if !value.is_empty() {
-            return Ok(std::fs::read_to_string(&value).map(|t| t.trim().to_owned()).unwrap_or(value));
+            return Ok(std::fs::read_to_string(&value)
+                .map(|t| t.trim().to_owned())
+                .unwrap_or(value));
         }
     }
-    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).unwrap_or_default();
+    let home = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .unwrap_or_default();
     let dir = std::path::Path::new(&home).join(".kaggle");
     for name in ["access_token", "access_token.txt"] {
         if let Ok(value) = std::fs::read_to_string(dir.join(name)) {
@@ -182,7 +209,12 @@ struct Kaggle {
 }
 
 impl Kaggle {
-    async fn call(&self, service: &str, method: &str, body: serde_json::Value) -> Result<serde_json::Value> {
+    async fn call(
+        &self,
+        service: &str,
+        method: &str,
+        body: serde_json::Value,
+    ) -> Result<serde_json::Value> {
         let response = self
             .http
             .post(format!("{API}/{service}/{method}"))
@@ -197,7 +229,10 @@ impl Kaggle {
             let reason = if code.as_u16() == 401 || code.as_u16() == 403 {
                 "Kaggle refused the token (renew it under kaggle.com → Settings → API)".to_owned()
             } else {
-                format!("Kaggle answered {code}: {}", text.chars().take(200).collect::<String>())
+                format!(
+                    "Kaggle answered {code}: {}",
+                    text.chars().take(200).collect::<String>()
+                )
             };
             return Err(AppError::validation(reason));
         }
@@ -206,7 +241,11 @@ impl Kaggle {
 
     async fn username(&self) -> Result<String> {
         let who = self
-            .call("security.OAuthService", "IntrospectToken", serde_json::json!({ "token": self.token }))
+            .call(
+                "security.OAuthService",
+                "IntrospectToken",
+                serde_json::json!({ "token": self.token }),
+            )
             .await?;
         who.get("username")
             .and_then(serde_json::Value::as_str)
@@ -245,7 +284,13 @@ impl Kaggle {
                 serde_json::json!({ "userName": user, "kernelSlug": slug }),
             )
             .await?;
-        let text = |key: &str| answer.get(key).and_then(serde_json::Value::as_str).unwrap_or_default().to_owned();
+        let text = |key: &str| {
+            answer
+                .get(key)
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
         Ok((status_word(&text("status")), text("failureMessage")))
     }
 }
@@ -255,7 +300,11 @@ impl Kaggle {
 /// `{}` for a run waiting behind the notebook's previous version).
 fn status_word(raw: &str) -> String {
     let word = raw.trim().to_ascii_uppercase();
-    if word.is_empty() { "QUEUED".to_owned() } else { word }
+    if word.is_empty() {
+        "QUEUED".to_owned()
+    } else {
+        word
+    }
 }
 
 fn is_live(status: &str) -> bool {
@@ -263,7 +312,9 @@ fn is_live(status: &str) -> bool {
 }
 
 fn has_ended(status: &str) -> bool {
-    ["COMPLETE", "ERROR", "CANCEL", "FAILED"].iter().any(|word| status.contains(word))
+    ["COMPLETE", "ERROR", "CANCEL", "FAILED"]
+        .iter()
+        .any(|word| status.contains(word))
 }
 
 /// The notebook text: run settings and worker code first, then kernel.py.
@@ -331,7 +382,11 @@ pub(crate) async fn relay_lines(
     since: &mut String,
     seen: &mut std::collections::HashSet<String>,
 ) -> Vec<String> {
-    let Ok(response) = http.get(format!("{relay}/json?poll=1&since={since}")).send().await else {
+    let Ok(response) = http
+        .get(format!("{relay}/json?poll=1&since={since}"))
+        .send()
+        .await
+    else {
         return Vec::new();
     };
     let Ok(body) = response.text().await else {
@@ -352,7 +407,10 @@ fn new_relay_lines(
             continue;
         };
         if event.get("event").and_then(serde_json::Value::as_str) == Some("message") {
-            let id = event.get("id").and_then(serde_json::Value::as_str).unwrap_or_default();
+            let id = event
+                .get("id")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
             if !id.is_empty() {
                 if !seen.insert(id.to_owned()) {
                     continue;
@@ -376,7 +434,8 @@ fn progress(line: &str) -> Option<String> {
     if let Some(error) = line.strip_prefix("JBW error: ") {
         return Some(format!("Kaggle worker error: {error}"));
     }
-    line.strip_prefix("JBW worker: ").map(|fact| format!("Kaggle worker: {fact}"))
+    line.strip_prefix("JBW worker: ")
+        .map(|fact| format!("Kaggle worker: {fact}"))
 }
 
 pub(crate) fn worker_url(line: &str) -> Option<String> {
@@ -399,7 +458,10 @@ async fn run(app: &AppHandle) -> Result<()> {
         .timeout(Duration::from_secs(30))
         .build()
         .map_err(|error| AppError::internal(format!("http client: {error}")))?;
-    let kaggle = Kaggle { http: http.clone(), token: token()? };
+    let kaggle = Kaggle {
+        http: http.clone(),
+        token: token()?,
+    };
     let settings = state.config().await.live.avatar;
     let kernel = if settings.kaggle_kernel.contains('/') {
         settings.kaggle_kernel.clone()
@@ -415,12 +477,20 @@ async fn run(app: &AppHandle) -> Result<()> {
         .filter(|run: &RunFile| run.kernel == kernel);
     // A notebook that is gone (deleted at Kaggle) has no run: a new one is
     // pushed, which creates it again.
-    let current = kaggle.run_status(&kernel).await.map(|(status, _)| status).unwrap_or_default();
+    let current = kaggle
+        .run_status(&kernel)
+        .await
+        .map(|(status, _)| status)
+        .unwrap_or_default();
     let relay = match previous {
         // A worker that is already running is used as it is (the person's
         // rule); JBWhisper ends it when it closes.
         Some(run) if is_live(&current) => {
-            set(app, Phase::Starting, "Kaggle worker already running – reconnecting…");
+            set(
+                app,
+                Phase::Starting,
+                "Kaggle worker already running – reconnecting…",
+            );
             run.relay
         }
         _ => {
@@ -445,31 +515,57 @@ async fn run(app: &AppHandle) -> Result<()> {
                 "sessionTimeoutSeconds": (MAX_MINUTES + 40) * 60,
                 "machineShape": "NvidiaTeslaT4",
             });
-            let mut pushed = kaggle.call("kernels.KernelsApiService", "SaveKernel", request.clone()).await?;
+            let mut pushed = kaggle
+                .call("kernels.KernelsApiService", "SaveKernel", request.clone())
+                .await?;
             let refused = |answer: &serde_json::Value| {
-                answer.get("error").and_then(serde_json::Value::as_str).filter(|e| !e.is_empty()).map(str::to_owned)
+                answer
+                    .get("error")
+                    .and_then(serde_json::Value::as_str)
+                    .filter(|e| !e.is_empty())
+                    .map(str::to_owned)
             };
             if refused(&pushed).is_some_and(|error| error.contains("GPU session count")) {
                 // Our own runs left behind (queued ones count too, and none is
                 // a worker this JBWhisper could reuse): clear the notebook and
                 // push once more.
-                set(app, Phase::Starting, "Clearing old Kaggle runs of this notebook…");
+                set(
+                    app,
+                    Phase::Starting,
+                    "Clearing old Kaggle runs of this notebook…",
+                );
                 if kaggle.delete_notebook(&kernel).await {
                     tokio::time::sleep(Duration::from_secs(3)).await;
-                    pushed = kaggle.call("kernels.KernelsApiService", "SaveKernel", request).await?;
+                    pushed = kaggle
+                        .call("kernels.KernelsApiService", "SaveKernel", request)
+                        .await?;
                 }
             }
             if let Some(error) = refused(&pushed) {
                 // e.g. "Maximum batch GPU session count of 2 reached" by
                 // other notebooks of the account.
-                return Err(AppError::validation(format!("Kaggle did not start the worker: {error}")));
+                return Err(AppError::validation(format!(
+                    "Kaggle did not start the worker: {error}"
+                )));
             }
             if let Some(parent) = run_file.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
-            let record = RunFile { kernel: kernel.clone(), relay: relay.clone(), code: code_version(), stop };
-            let _ = std::fs::write(&run_file, serde_json::to_string(&record).unwrap_or_default());
-            set(app, Phase::Starting, "Kaggle worker queued – about 4 minutes until it is ready");
+            let record = RunFile {
+                kernel: kernel.clone(),
+                relay: relay.clone(),
+                code: code_version(),
+                stop,
+            };
+            let _ = std::fs::write(
+                &run_file,
+                serde_json::to_string(&record).unwrap_or_default(),
+            );
+            set(
+                app,
+                Phase::Starting,
+                "Kaggle worker queued – about 4 minutes until it is ready",
+            );
             relay
         }
     };
@@ -509,7 +605,11 @@ async fn run(app: &AppHandle) -> Result<()> {
             }
         }
         // Kaggle's own status: often while starting, rarely once ready.
-        let every = if ready { Duration::from_secs(30) } else { Duration::from_secs(8) };
+        let every = if ready {
+            Duration::from_secs(30)
+        } else {
+            Duration::from_secs(8)
+        };
         if last_status.elapsed() >= every {
             last_status = std::time::Instant::now();
             if let Ok((status, failure)) = kaggle.run_status(&kernel).await {
@@ -518,7 +618,14 @@ async fn run(app: &AppHandle) -> Result<()> {
                     let _ = std::fs::remove_file(&run_file);
                     super::announce_settings(app).await;
                     if status.contains("ERROR") || status.contains("FAILED") {
-                        set(app, Phase::Failed, format!("The Kaggle run failed: {}", if failure.is_empty() { status } else { failure }));
+                        set(
+                            app,
+                            Phase::Failed,
+                            format!(
+                                "The Kaggle run failed: {}",
+                                if failure.is_empty() { status } else { failure }
+                            ),
+                        );
                     } else {
                         set(app, Phase::Off, "The Kaggle worker stopped (idle or time limit) – Start to run it again");
                     }
@@ -533,7 +640,12 @@ async fn run(app: &AppHandle) -> Result<()> {
                 }
             }
         }
-        tokio::time::sleep(if ready { Duration::from_secs(10) } else { Duration::from_secs(3) }).await;
+        tokio::time::sleep(if ready {
+            Duration::from_secs(10)
+        } else {
+            Duration::from_secs(3)
+        })
+        .await;
     }
 }
 
@@ -575,8 +687,13 @@ async fn tell_to_stop(http: &reqwest::Client, run: &Stopping) -> bool {
     if run.url.starts_with("wss://") {
         let message = serde_json::json!({ "type": "shutdown", "token": run.stop }).to_string();
         told = tokio::time::timeout(Duration::from_secs(5), async {
-            let (mut stream, _) = tokio_tungstenite::connect_async(run.url.as_str()).await.ok()?;
-            stream.send(tokio_tungstenite::tungstenite::Message::text(message)).await.ok()?;
+            let (mut stream, _) = tokio_tungstenite::connect_async(run.url.as_str())
+                .await
+                .ok()?;
+            stream
+                .send(tokio_tungstenite::tungstenite::Message::text(message))
+                .await
+                .ok()?;
             let _ = stream.close(None).await;
             Some(())
         })
@@ -593,7 +710,9 @@ async fn tell_to_stop(http: &reqwest::Client, run: &Stopping) -> bool {
 pub async fn stop_worker(data_dir: &std::path::Path) {
     let run_file = data_dir.join(RUN_FILE);
     let url_file = data_dir.join(super::KAGGLE_URL_FILE);
-    let run: Option<RunFile> = std::fs::read_to_string(&run_file).ok().and_then(|text| serde_json::from_str(&text).ok());
+    let run: Option<RunFile> = std::fs::read_to_string(&run_file)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok());
     let Some(run) = run.filter(|run| !run.stop.is_empty()) else {
         tracing::info!(target: "live", "no Kaggle worker of this JBWhisper to stop");
         return;
@@ -602,15 +721,24 @@ pub async fn stop_worker(data_dir: &std::path::Path) {
         kernel: run.kernel,
         relay: run.relay,
         stop: run.stop,
-        url: std::fs::read_to_string(&url_file).unwrap_or_default().trim().to_owned(),
+        url: std::fs::read_to_string(&url_file)
+            .unwrap_or_default()
+            .trim()
+            .to_owned(),
     };
-    let http = reqwest::Client::builder().timeout(Duration::from_secs(10)).build().unwrap_or_default();
+    let http = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .unwrap_or_default();
     if tell_to_stop(&http, &stopping).await {
         tracing::info!(target: "live", "kaggle worker told to stop");
     } else {
         tracing::warn!(target: "live", "kaggle worker not reached; the helper keeps trying");
     }
-    let _ = std::fs::write(data_dir.join(STOPPING_FILE), serde_json::to_string(&stopping).unwrap_or_default());
+    let _ = std::fs::write(
+        data_dir.join(STOPPING_FILE),
+        serde_json::to_string(&stopping).unwrap_or_default(),
+    );
     let _ = std::fs::remove_file(&url_file);
     let _ = std::fs::remove_file(&run_file);
 }
@@ -658,16 +786,29 @@ pub fn stop_helper_main(data_dir: &std::path::Path) -> i32 {
     let log_path = data_dir.join("logs").join("kaggle-stop.log");
     let note = |text: &str| {
         use std::io::Write as _;
-        if let Ok(mut log) = std::fs::OpenOptions::new().create(true).append(true).open(&log_path) {
+        if let Ok(mut log) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&log_path)
+        {
             let _ = writeln!(log, "{} {text}", crate::ingest::training::now_rfc3339());
         }
     };
-    let Some(run) = std::fs::read_to_string(&file).ok().and_then(|text| serde_json::from_str::<Stopping>(&text).ok()) else {
+    let Some(run) = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Stopping>(&text).ok())
+    else {
         return 0;
     };
     let ended = tauri::async_runtime::block_on(async {
-        let http = reqwest::Client::builder().timeout(Duration::from_secs(20)).build().unwrap_or_default();
-        let kaggle = token().ok().map(|token| Kaggle { http: http.clone(), token });
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(20))
+            .build()
+            .unwrap_or_default();
+        let kaggle = token().ok().map(|token| Kaggle {
+            http: http.clone(),
+            token,
+        });
         let deadline = std::time::Instant::now() + Duration::from_secs(HELPER_MINUTES * 60);
         let mut unknown = 0;
         while std::time::Instant::now() < deadline {
@@ -678,11 +819,18 @@ pub fn stop_helper_main(data_dir: &std::path::Path) -> i32 {
             // and address, which the new run does not share.
             if newer_run(data_dir, &run.stop) {
                 tell_to_stop(&http, &run).await;
-                note(&format!("{}: JBWhisper started a new run; told the old one to stop and left", run.kernel));
+                note(&format!(
+                    "{}: JBWhisper started a new run; told the old one to stop and left",
+                    run.kernel
+                ));
                 return true;
             }
             let status = match &kaggle {
-                Some(kaggle) => kaggle.run_status(&run.kernel).await.map(|(status, _)| status).ok(),
+                Some(kaggle) => kaggle
+                    .run_status(&run.kernel)
+                    .await
+                    .map(|(status, _)| status)
+                    .ok(),
                 None => None,
             };
             match status {
@@ -703,31 +851,46 @@ pub fn stop_helper_main(data_dir: &std::path::Path) -> i32 {
                     note(&format!(
                         "{} still queued: {}",
                         run.kernel,
-                        if deleted { "notebook deleted, the run is gone" } else { "it ends itself when Kaggle starts it" }
+                        if deleted {
+                            "notebook deleted, the run is gone"
+                        } else {
+                            "it ends itself when Kaggle starts it"
+                        }
                     ));
                     return true;
                 }
                 Some(status) => {
                     let told = tell_to_stop(&http, &run).await;
-                    note(&format!("{} {status}: told to stop again ({told})", run.kernel));
+                    note(&format!(
+                        "{} {status}: told to stop again ({told})",
+                        run.kernel
+                    ));
                 }
                 None => {
                     // No answer (no token, no network, notebook gone).
                     unknown += 1;
                     tell_to_stop(&http, &run).await;
                     if unknown >= 3 {
-                        note(&format!("{}: no status from Kaggle; the cancel line is on its relay", run.kernel));
+                        note(&format!(
+                            "{}: no status from Kaggle; the cancel line is on its relay",
+                            run.kernel
+                        ));
                         return true;
                     }
                 }
             }
             tokio::time::sleep(Duration::from_secs(20)).await;
         }
-        note(&format!("{}: still not ended after {HELPER_MINUTES} minutes", run.kernel));
+        note(&format!(
+            "{}: still not ended after {HELPER_MINUTES} minutes",
+            run.kernel
+        ));
         false
     });
     // A newer stop may have replaced the file meanwhile: only this one goes.
-    let current = std::fs::read_to_string(&file).ok().and_then(|text| serde_json::from_str::<Stopping>(&text).ok());
+    let current = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Stopping>(&text).ok());
     if ended && current.is_some_and(|current| current.stop == run.stop) {
         let _ = std::fs::remove_file(&file);
     }
@@ -782,9 +945,17 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("jbw-helper-{}", random_hex()));
         std::fs::create_dir_all(dir.join("avatar")).unwrap();
         assert!(!newer_run(&dir, "old"), "no run file: nothing newer");
-        std::fs::write(dir.join(RUN_FILE), r#"{"kernel":"u/k","relay":"r","stop":"old"}"#).unwrap();
+        std::fs::write(
+            dir.join(RUN_FILE),
+            r#"{"kernel":"u/k","relay":"r","stop":"old"}"#,
+        )
+        .unwrap();
         assert!(!newer_run(&dir, "old"), "the run being stopped itself");
-        std::fs::write(dir.join(RUN_FILE), r#"{"kernel":"u/k","relay":"r2","stop":"new"}"#).unwrap();
+        std::fs::write(
+            dir.join(RUN_FILE),
+            r#"{"kernel":"u/k","relay":"r2","stop":"new"}"#,
+        )
+        .unwrap();
         assert!(newer_run(&dir, "old"));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -794,7 +965,8 @@ mod tests {
         // kernel.py ends the run on exactly "JBW_CANCEL <its stop token>".
         assert_eq!(cancel_line("abc"), "JBW_CANCEL abc");
         assert!(KERNEL.contains(r#"f"JBW_CANCEL {token}""#));
-        let stopping: Stopping = serde_json::from_str(r#"{"kernel":"u/k","relay":"r","stop":"s"}"#).unwrap();
+        let stopping: Stopping =
+            serde_json::from_str(r#"{"kernel":"u/k","relay":"r","stop":"s"}"#).unwrap();
         assert!(stopping.url.is_empty(), "a queued run has no address yet");
     }
 
@@ -820,7 +992,10 @@ mod tests {
         );
         assert!(new_relay_lines(replay, &mut since, &mut seen).is_empty());
         let later = r#"{"id":"b1","event":"message","message":"JBW_WORKER_STOPPED"}"#;
-        assert_eq!(new_relay_lines(later, &mut since, &mut seen), vec!["JBW_WORKER_STOPPED".to_owned()]);
+        assert_eq!(
+            new_relay_lines(later, &mut since, &mut seen),
+            vec!["JBW_WORKER_STOPPED".to_owned()]
+        );
     }
 
     #[test]
@@ -829,13 +1004,20 @@ mod tests {
         assert!(text.contains("os.environ[\"JBW_STOP_TOKEN\"] = \"secret\""));
         assert!(text.starts_with("import os\nos.environ[\"JBW_AVATAR_ID\"] = \"me\"\n"));
         assert!(text.contains("os.environ[\"JBW_RELAY\"] = \"https://ntfy.sh/jbw-x\""));
-        assert!(text.contains("JBW_CODE = {\"") && text.contains("\"server.py\":\"") && text.contains("\"engines/musetalk_engine.py\":\""));
+        assert!(
+            text.contains("JBW_CODE = {\"")
+                && text.contains("\"server.py\":\"")
+                && text.contains("\"engines/musetalk_engine.py\":\"")
+        );
         assert!(text.ends_with(KERNEL));
     }
 
     #[test]
     fn progress_lines_are_worded_for_people() {
-        assert_eq!(progress("JBW step 2/5 MuseTalk"), Some("Kaggle worker: step 2/5 MuseTalk".to_owned()));
+        assert_eq!(
+            progress("JBW step 2/5 MuseTalk"),
+            Some("Kaggle worker: step 2/5 MuseTalk".to_owned())
+        );
         assert_eq!(progress("unrelated"), None);
     }
 
@@ -844,7 +1026,11 @@ mod tests {
         assert_eq!(code_version(), code_version());
         assert_eq!(code_version().len(), 16);
         let old: RunFile = serde_json::from_str(r#"{"kernel":"u/k","relay":"r"}"#).unwrap();
-        assert_ne!(old.code, code_version(), "a run from before versions has none");
+        assert_ne!(
+            old.code,
+            code_version(),
+            "a run from before versions has none"
+        );
         assert!(old.stop.is_empty(), "and cannot be told to stop");
         assert_eq!(random_hex().len(), 32);
         assert_ne!(random_hex(), random_hex());
@@ -855,7 +1041,11 @@ mod tests {
         assert!(is_live("RUNNING") && is_live("QUEUED"));
         assert!(has_ended("COMPLETE") && has_ended("CANCEL_ACKNOWLEDGED") && has_ended("ERROR"));
         assert!(!has_ended("RUNNING"));
-        assert_eq!(status_word(""), "QUEUED", "Kaggle leaves the default value out");
+        assert_eq!(
+            status_word(""),
+            "QUEUED",
+            "Kaggle leaves the default value out"
+        );
         assert_eq!(status_word("running"), "RUNNING");
         assert!(is_live(&status_word("")));
     }

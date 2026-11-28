@@ -82,15 +82,18 @@ bullet points. A diagram is drawn separately; do not draw one in text.";
 /// Diagrams are not code: a `mermaid` block is left to the diagram path. A
 /// block cut off by the end of the answer is kept, marked, because an
 /// unfinished function is still what was written in this interview.
-pub fn parse_artifacts(
-    version: u64,
-    text: &str,
-) -> Vec<crate::session::workspace::CodeArtifact> {
+pub fn parse_artifacts(version: u64, text: &str) -> Vec<crate::session::workspace::CodeArtifact> {
     let approach = text
         .lines()
         .map(str::trim)
-        .find(|line| !line.is_empty() && !line.starts_with("```") && !line.eq_ignore_ascii_case("approach"))
-        .map(|line| line.trim_start_matches("Approach").trim_start_matches([' ', ':', '—', '-']).to_owned())
+        .find(|line| {
+            !line.is_empty() && !line.starts_with("```") && !line.eq_ignore_ascii_case("approach")
+        })
+        .map(|line| {
+            line.trim_start_matches("Approach")
+                .trim_start_matches([' ', ':', '—', '-'])
+                .to_owned()
+        })
         .unwrap_or_default();
     let mut artifacts = Vec::new();
     let mut lines = text.lines().peekable();
@@ -116,16 +119,26 @@ pub fn parse_artifacts(
         if language == "mermaid" || code.iter().all(|line| line.trim().is_empty()) {
             continue;
         }
-        let title = if heading.chars().count() <= 60 { heading.clone() } else { String::new() };
+        let title = if heading.chars().count() <= 60 {
+            heading.clone()
+        } else {
+            String::new()
+        };
         artifacts.push(crate::session::workspace::CodeArtifact {
             id: format!("{version}-{}", artifacts.len()),
-            language: if language.is_empty() { "text".to_owned() } else { language },
+            language: if language.is_empty() {
+                "text".to_owned()
+            } else {
+                language
+            },
             title,
             code: code.join("\n"),
             notes: if closed {
                 approach.clone()
             } else {
-                format!("{approach} (cut off before the end)").trim().to_owned()
+                format!("{approach} (cut off before the end)")
+                    .trim()
+                    .to_owned()
             },
         });
     }
@@ -229,7 +242,14 @@ mod tests {
 
     #[test]
     fn the_staff_structure_keeps_the_sections_in_order() {
-        let order = ["Approach", "Assumptions", "Code", "Complexity & trade-offs", "Tests", "Production notes"];
+        let order = [
+            "Approach",
+            "Assumptions",
+            "Code",
+            "Complexity & trade-offs",
+            "Tests",
+            "Production notes",
+        ];
         let positions: Vec<usize> = order
             .iter()
             .map(|name| STAFF_CODING_INSTRUCTION.find(name).expect(name))

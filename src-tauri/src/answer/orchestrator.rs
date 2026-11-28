@@ -18,17 +18,17 @@ use crate::answer::diagram;
 use crate::answer::engine::{
     AnswerDelta, AnswerDone, AnswerError, AnswerStarted, AnswerVariant, Generation,
 };
-use crate::answer::workspace::{self, Announce};
-use crate::session::workspace::Part;
 use crate::answer::escalation;
 use crate::answer::orchestration;
 use crate::answer::supervisor::RunTimings;
+use crate::answer::workspace::{self, Announce};
 use crate::benchmark::Stage;
 use crate::config::{OrchestrationMode, Provider};
 use crate::context::ContextBuilder;
 use crate::conversation::{InterviewState, QuestionStatus};
 use crate::error::Result;
 use crate::retrieval::{retrieval_loop, AnswerMode};
+use crate::session::workspace::Part;
 use crate::session::SessionEvent;
 use crate::state::AppState;
 
@@ -304,7 +304,8 @@ async fn answer_question_inner(
     {
         // Shown only where an answer may be shown at all: a stored answer is
         // still an answer, and Restricted Live permits none.
-        crate::compliance::ComplianceGate::require(app, crate::compliance::Capability::LiveAnswer).await?;
+        crate::compliance::ComplianceGate::require(app, crate::compliance::Capability::LiveAnswer)
+            .await?;
         let kind = crate::retrieval::kind::classify(&question);
         let served = cancellation.emit_if_active(|| {
             let opened = app_state.interview.search(
@@ -1143,7 +1144,9 @@ pub(crate) fn spawn_diagram_with(
         tracing::info!(target: "answer", version, "no diagram: the Diagrams switch is off");
         return;
     }
-    spawn_diagram_checked(app, version, question, answer, provenance, purpose, true, policy);
+    spawn_diagram_checked(
+        app, version, question, answer, provenance, purpose, true, policy,
+    );
 }
 
 /// The same, choosing whether a newer answer supersedes this one's diagram.
@@ -1957,10 +1960,7 @@ pub(crate) async fn answer_attached(
         .map(|s| s.recent(1))
         .transpose()?
         .unwrap_or_default();
-    let mut turn = store
-        .as_ref()
-        .map(|s| s.begin(question, &[]))
-        .transpose()?;
+    let mut turn = store.as_ref().map(|s| s.begin(question, &[])).transpose()?;
 
     // A typed follow-up ("and its complexity?") is rewritten against the last
     // turn, as a spoken one is. Attached questions already say what they are.
@@ -2066,8 +2066,10 @@ pub(crate) async fn answer_attached(
         }
     };
 
-    let policy = attached_switches
-        .diagram_policy(crate::retrieval::kind::classify_with_mode(&resolved, package.answer_mode));
+    let policy = attached_switches.diagram_policy(crate::retrieval::kind::classify_with_mode(
+        &resolved,
+        package.answer_mode,
+    ));
     if policy != crate::session::workspace::DiagramPolicy::Skip {
         spawn_diagram_checked(
             app,
@@ -2485,7 +2487,11 @@ mod tests {
             turn_instruction(on, TurnKind::Coding),
             Some(crate::answer::coding::STAFF_CODING_INSTRUCTION)
         );
-        assert_eq!(turn_instruction(off, TurnKind::Coding), None, "off falls back to the short contract");
+        assert_eq!(
+            turn_instruction(off, TurnKind::Coding),
+            None,
+            "off falls back to the short contract"
+        );
         assert_eq!(
             turn_instruction(on, TurnKind::Architecture),
             Some(crate::answer::coding::ARCHITECTURE_SHAPE_INSTRUCTION)
@@ -2496,10 +2502,22 @@ mod tests {
     #[test]
     fn a_required_diagram_is_hinted_toward_the_shape_the_question_asks_for() {
         use crate::answer::diagram::{intent_kind, DiagramKind};
-        assert_eq!(intent_kind("Walk me through the request path of a login."), DiagramKind::SequenceDiagram);
-        assert_eq!(intent_kind("Design the data model for a ride sharing app."), DiagramKind::ErDiagram);
-        assert_eq!(intent_kind("What deployment would you use for a multi-region API?"), DiagramKind::DeploymentDiagram);
-        assert_eq!(intent_kind("How would you design a rate limiter?"), DiagramKind::SystemArchitecture);
+        assert_eq!(
+            intent_kind("Walk me through the request path of a login."),
+            DiagramKind::SequenceDiagram
+        );
+        assert_eq!(
+            intent_kind("Design the data model for a ride sharing app."),
+            DiagramKind::ErDiagram
+        );
+        assert_eq!(
+            intent_kind("What deployment would you use for a multi-region API?"),
+            DiagramKind::DeploymentDiagram
+        );
+        assert_eq!(
+            intent_kind("How would you design a rate limiter?"),
+            DiagramKind::SystemArchitecture
+        );
     }
 
     #[test]
@@ -2689,7 +2707,9 @@ mod tests {
             .1;
         // Every answer event goes through the workspace layer, which records
         // it before emitting; the order of the three calls is what matters.
-        let started = publication.find("workspace::started(").expect("started event");
+        let started = publication
+            .find("workspace::started(")
+            .expect("started event");
         let delta = publication.find("workspace::delta(").expect("delta event");
         let done = publication
             .find("&AnswerDone")
@@ -2793,14 +2813,24 @@ mod tests {
     fn an_attached_question_is_answered_as_a_complete_stated_question() {
         let state = attached_state("Solve the task on screens 01–02: two-sum", true);
 
-        assert!(should_answer(&state), "nothing to wait for: the person stated it");
+        assert!(
+            should_answer(&state),
+            "nothing to wait for: the person stated it"
+        );
         assert_eq!(
             state.active_question.as_deref(),
             Some("Solve the task on screens 01–02: two-sum")
         );
         assert!(state.needs_rag, "the candidate's notes are still consulted");
-        assert!(!state.needs_screen, "nothing may capture again for this question");
-        assert_eq!(state.complexity, Complexity::High, "a coding task gets the stronger budget");
+        assert!(
+            !state.needs_screen,
+            "nothing may capture again for this question"
+        );
+        assert_eq!(
+            state.complexity,
+            Complexity::High,
+            "a coding task gets the stronger budget"
+        );
         assert!(state.validate().is_ok(), "{:?}", state.validate());
 
         let plain = attached_state("What does this PDF ask?", false);
@@ -2833,12 +2863,20 @@ mod tests {
             .find("ComplianceGate::require(app, needed)")
             .expect("the capability gate");
         let generate = body.find(".answer(app, &config").expect("the generation");
-        let filter = body.find("retain_permitted_evidence(").expect("the privacy filter");
+        let filter = body
+            .find("retain_permitted_evidence(")
+            .expect("the privacy filter");
         assert!(gate < generate, "a refused answer must not reach a model");
-        assert!(filter < generate, "privacy is applied before the request is built");
+        assert!(
+            filter < generate,
+            "privacy is applied before the request is built"
+        );
     }
 
-    fn evidence(id: &str, source: crate::context::EvidenceSource) -> crate::context::PackedEvidence {
+    fn evidence(
+        id: &str,
+        source: crate::context::EvidenceSource,
+    ) -> crate::context::PackedEvidence {
         crate::context::PackedEvidence {
             id: id.into(),
             source,

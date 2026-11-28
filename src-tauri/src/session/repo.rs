@@ -231,7 +231,10 @@ impl Inner {
             let revised = self.state.turn(turn_id).is_some_and(|turn| {
                 !wanted_differs_only_in_case(&turn.question, question)
                     && !question.trim().is_empty()
-                    && turn.answers.first().is_none_or(|first| first.version == version)
+                    && turn
+                        .answers
+                        .first()
+                        .is_none_or(|first| first.version == version)
             });
             if revised {
                 self.record(WorkspaceEvent::TurnRevised {
@@ -368,10 +371,28 @@ impl Default for InterviewRepo {
 /// greeting for 11 s until the turn was moved.
 fn is_request(text: &str) -> bool {
     const OPENERS: &[&str] = &[
-        "erzählen sie", "erzähl", "erklären sie", "erkläre", "beschreiben sie", "beschreibe",
-        "schildern sie", "nennen sie", "geben sie", "stellen sie sich vor", "zeigen sie",
-        "tell me", "explain", "describe", "walk me through", "talk me through", "show me",
-        "name ", "outline", "design ", "implement", "write ",
+        "erzählen sie",
+        "erzähl",
+        "erklären sie",
+        "erkläre",
+        "beschreiben sie",
+        "beschreibe",
+        "schildern sie",
+        "nennen sie",
+        "geben sie",
+        "stellen sie sich vor",
+        "zeigen sie",
+        "tell me",
+        "explain",
+        "describe",
+        "walk me through",
+        "talk me through",
+        "show me",
+        "name ",
+        "outline",
+        "design ",
+        "implement",
+        "write ",
     ];
     let lower = text.trim_start().to_lowercase();
     text.split_whitespace().count() >= 4 && OPENERS.iter().any(|opener| lower.starts_with(opener))
@@ -626,7 +647,12 @@ impl InterviewRepo {
     /// `None` when nothing changes: not a question, or the turn already shows
     /// it. A question still being refined (`is_new` false) revises its own
     /// unanswered turn instead of opening another.
-    pub fn question_heard(&self, question: &str, kind: TurnKind, is_new: bool) -> Option<TurnCommitted> {
+    pub fn question_heard(
+        &self,
+        question: &str,
+        kind: TurnKind,
+        is_new: bool,
+    ) -> Option<TurnCommitted> {
         let mut inner = self.lock();
         let question = question.trim();
         if question.is_empty() || !asks_something(question, kind) {
@@ -916,7 +942,12 @@ impl InterviewRepo {
                     .filter(|part| !part.is_empty())
                     .collect::<Vec<_>>()
                     .join("\n\n");
-                (!text.is_empty()).then(|| (content_words(&turn.question), CachedAnswer { turn_id, text }))
+                (!text.is_empty()).then(|| {
+                    (
+                        content_words(&turn.question),
+                        CachedAnswer { turn_id, text },
+                    )
+                })
             });
             if let Some(entry) = any {
                 // What the question was understood to ask finds it again too:
@@ -986,7 +1017,10 @@ impl InterviewRepo {
     pub fn answered_before(&self, question: &str) -> Option<CachedAnswer> {
         // A request to go deeper names the earlier question on purpose; it
         // wants a new, deeper answer, never the old one served again.
-        if question.trim_start().starts_with(crate::answer::prompt::DEEPER_PREFIX) {
+        if question
+            .trim_start()
+            .starts_with(crate::answer::prompt::DEEPER_PREFIX)
+        {
             return None;
         }
         let wanted = content_words(question);
@@ -1143,7 +1177,14 @@ impl InterviewRepo {
             .evidence
             .iter()
             .filter_map(|id| inner.state.excerpts.get(id))
-            .map(|excerpt| format!("{} {} {}", excerpt.path, excerpt.heading.join(" "), excerpt.text))
+            .map(|excerpt| {
+                format!(
+                    "{} {} {}",
+                    excerpt.path,
+                    excerpt.heading.join(" "),
+                    excerpt.text
+                )
+            })
             .collect();
         Some((answer.text.clone(), turn.question.clone(), excerpts))
     }
@@ -1371,7 +1412,14 @@ mod tests {
             80,
             900,
         );
-        repo.diagram(1, "data_flow", "flowchart", "flowchart LR\nA-->B", &["A sends to B.".to_owned()], true);
+        repo.diagram(
+            1,
+            "data_flow",
+            "flowchart",
+            "flowchart LR\nA-->B",
+            &["A sends to B.".to_owned()],
+            true,
+        );
         repo.code(
             1,
             vec![CodeArtifact {
@@ -1564,18 +1612,51 @@ mod tests {
         // Turn 1: the pipeline takes its snapshot, then the person flips
         // Notes first off while the answer is still streaming.
         let snapshot = repo.switches();
-        repo.evidence(1, "How did you scale it?", TurnKind::Experience, notes(&[("c1", "Sharded.")]));
-        let first = repo.started(start(1, "How did you scale it?", Author::Classic, snapshot.two_part(true)));
+        repo.evidence(
+            1,
+            "How did you scale it?",
+            TurnKind::Experience,
+            notes(&[("c1", "Sharded.")]),
+        );
+        let first = repo.started(start(
+            1,
+            "How did you scale it?",
+            Author::Classic,
+            snapshot.two_part(true),
+        ));
         assert!(repo.set_switch("notesFirst", "off").is_some());
         repo.delta(1, false, Part::Grounded, "We sharded by tenant.");
-        repo.finished(1, false, AnswerState::Done, "We sharded by tenant.", "", None, 1, 2);
+        repo.finished(
+            1,
+            false,
+            AnswerState::Done,
+            "We sharded by tenant.",
+            "",
+            None,
+            1,
+            2,
+        );
 
         // Turn 2 takes a new snapshot and follows the change.
         let snapshot = repo.switches();
-        repo.evidence(2, "What broke first?", TurnKind::Experience, notes(&[("c2", "The queue.")]));
-        let second = repo.started(start(2, "What broke first?", Author::Agent02, snapshot.two_part(true)));
+        repo.evidence(
+            2,
+            "What broke first?",
+            TurnKind::Experience,
+            notes(&[("c2", "The queue.")]),
+        );
+        let second = repo.started(start(
+            2,
+            "What broke first?",
+            Author::Agent02,
+            snapshot.two_part(true),
+        ));
 
-        assert_eq!(first.basis, Basis::Grounded, "the running answer kept its switches");
+        assert_eq!(
+            first.basis,
+            Basis::Grounded,
+            "the running answer kept its switches"
+        );
         assert_eq!(second.basis, Basis::Live, "the next turn used the new ones");
         let state = repo.snapshot();
         assert_eq!(state.turns[0].answers[0].state, AnswerState::Done);
@@ -1602,10 +1683,25 @@ mod tests {
     #[test]
     fn a_line_that_asks_nothing_joins_the_current_turn() {
         let repo = InterviewRepo::new();
-        let first = repo.started(start(1, "Implement a thread-safe LRU cache in Java.", Author::Agent02, false));
-        let filler = repo.started(start(2, "Give me a second and I'll think on that.", Author::Agent02, false));
+        let first = repo.started(start(
+            1,
+            "Implement a thread-safe LRU cache in Java.",
+            Author::Agent02,
+            false,
+        ));
+        let filler = repo.started(start(
+            2,
+            "Give me a second and I'll think on that.",
+            Author::Agent02,
+            false,
+        ));
         let thinking = repo.started(start(3, "Thinking.", Author::Agent02, false));
-        let next = repo.started(start(4, "How does get behave when an entry expires?", Author::Agent02, false));
+        let next = repo.started(start(
+            4,
+            "How does get behave when an entry expires?",
+            Author::Agent02,
+            false,
+        ));
 
         assert_eq!(filler.turn_id, first.turn_id);
         assert_eq!(thinking.turn_id, first.turn_id);
@@ -1616,9 +1712,19 @@ mod tests {
     #[test]
     fn a_follow_up_that_starts_with_a_preamble_still_gets_its_own_turn() {
         let (_directory, store, repo) = logged();
-        let first = repo.started(start(1, "Implement a thread-safe LRU cache in Java.", Author::Agent02, false));
+        let first = repo.started(start(
+            1,
+            "Implement a thread-safe LRU cache in Java.",
+            Author::Agent02,
+            false,
+        ));
         // The first reading of the follow-up is only its preamble.
-        let early = repo.started(start(2, "Assume we do want expiry checked on put.", Author::Agent02, false));
+        let early = repo.started(start(
+            2,
+            "Assume we do want expiry checked on put.",
+            Author::Agent02,
+            false,
+        ));
         assert_eq!(early.turn_id, first.turn_id);
         // Then the question arrives, on the same answer version.
         let late = repo.started(start(
@@ -1630,11 +1736,18 @@ mod tests {
         assert_ne!(late.turn_id, first.turn_id);
         let state = repo.snapshot();
         assert_eq!(state.turns.len(), 2);
-        assert_eq!(state.turns[0].answers.len(), 1, "the version left the first turn");
+        assert_eq!(
+            state.turns[0].answers.len(),
+            1,
+            "the version left the first turn"
+        );
         assert_eq!(state.turns[1].answers.len(), 1);
         // And the log reproduces it.
         let replayed = project(&SessionStore::read(store.path()).unwrap());
-        assert_eq!(serde_json::to_string(&replayed).unwrap(), serde_json::to_string(&state).unwrap());
+        assert_eq!(
+            serde_json::to_string(&replayed).unwrap(),
+            serde_json::to_string(&state).unwrap()
+        );
     }
 
     #[test]
@@ -1668,11 +1781,18 @@ mod question_heard_tests {
         let repo = InterviewRepo::new();
         repo.begin(None);
         let opened = repo
-            .question_heard("How would you design a rate limiter for a public API?", TurnKind::Other, true)
+            .question_heard(
+                "How would you design a rate limiter for a public API?",
+                TurnKind::Other,
+                true,
+            )
             .expect("a turn");
         let state = repo.snapshot();
         assert_eq!(state.turns.len(), 1);
-        assert!(state.turns[0].answers.is_empty(), "shown before anybody answers");
+        assert!(
+            state.turns[0].answers.is_empty(),
+            "shown before anybody answers"
+        );
         assert_eq!(opened.turn_id, state.turns[0].turn_id);
     }
 
@@ -1680,9 +1800,17 @@ mod question_heard_tests {
     fn the_same_question_read_again_opens_nothing() {
         let repo = InterviewRepo::new();
         repo.begin(None);
-        repo.question_heard("How does a HashMap handle collisions?", TurnKind::Other, true);
+        repo.question_heard(
+            "How does a HashMap handle collisions?",
+            TurnKind::Other,
+            true,
+        );
         assert!(repo
-            .question_heard("how does a hashmap handle collisions", TurnKind::Other, true)
+            .question_heard(
+                "how does a hashmap handle collisions",
+                TurnKind::Other,
+                true
+            )
             .is_none());
         assert_eq!(repo.snapshot().turns.len(), 1);
     }
@@ -1692,10 +1820,18 @@ mod question_heard_tests {
         let repo = InterviewRepo::new();
         repo.begin(None);
         let first = repo
-            .question_heard("How would you design a rate limiter?", TurnKind::Other, true)
+            .question_heard(
+                "How would you design a rate limiter?",
+                TurnKind::Other,
+                true,
+            )
             .expect("opened");
         let revised = repo
-            .question_heard("How would you design a rate limiter for fifty thousand requests a second?", TurnKind::Other, false)
+            .question_heard(
+                "How would you design a rate limiter for fifty thousand requests a second?",
+                TurnKind::Other,
+                false,
+            )
             .expect("revised");
         assert_eq!(revised.turn_id, first.turn_id);
         let state = repo.snapshot();
@@ -1707,7 +1843,9 @@ mod question_heard_tests {
     fn small_talk_is_not_a_turn() {
         let repo = InterviewRepo::new();
         repo.begin(None);
-        assert!(repo.question_heard("Okay.", TurnKind::Other, true).is_none());
+        assert!(repo
+            .question_heard("Okay.", TurnKind::Other, true)
+            .is_none());
         assert!(repo.snapshot().turns.is_empty());
     }
 
@@ -1716,7 +1854,11 @@ mod question_heard_tests {
         let repo = InterviewRepo::new();
         repo.begin(None);
         let opened = repo
-            .question_heard("Tell me about a production incident you led.", TurnKind::Other, true)
+            .question_heard(
+                "Tell me about a production incident you led.",
+                TurnKind::Other,
+                true,
+            )
             .expect("opened");
         // The answer arrives with slightly different wording of the question.
         repo.started(StartRecord {
@@ -1754,7 +1896,8 @@ mod repeat_tests {
         let first = words("Walk me through how you designed the multi-agent orchestration layer in SonicMind Connect.");
         let follow = words("In SonicMind Connect's multi-agent orchestration layer, what prevents a retry from repeating a side effect?");
         assert!(!same_question(&first, &follow));
-        let other = words("How would you keep those rate limits consistent across several data centres?");
+        let other =
+            words("How would you keep those rate limits consistent across several data centres?");
         let limiter = words("How would you design a rate limiter for a public API that handles fifty thousand requests per second?");
         assert!(!same_question(&other, &limiter));
     }
@@ -1762,7 +1905,10 @@ mod repeat_tests {
     #[test]
     fn a_short_question_is_never_a_repeat() {
         assert!(!same_question(&words("Why?"), &words("Why?")));
-        assert!(!same_question(&words("And then what?"), &words("And then what?")));
+        assert!(!same_question(
+            &words("And then what?"),
+            &words("And then what?")
+        ));
     }
 
     #[test]
@@ -1774,12 +1920,23 @@ mod repeat_tests {
             question: "How would you design a rate limiter for a public API that handles fifty thousand requests per second?".to_owned(),
             ..StartRecord::default()
         });
-        repo.finished(1, false, AnswerState::Done, "A token bucket per client.", "", None, 10, 20);
+        repo.finished(
+            1,
+            false,
+            AnswerState::Done,
+            "A token bucket per client.",
+            "",
+            None,
+            10,
+            20,
+        );
         let found = repo
             .answered_before("How would you design a token bucket rate limiter for a public API handling fifty thousand requests per second?")
             .expect("the repeat is found");
         assert_eq!(found.text, "A token bucket per client.");
-        assert!(repo.answered_before("Tell me about your last team.").is_none());
+        assert!(repo
+            .answered_before("Tell me about your last team.")
+            .is_none());
     }
 
     #[test]
@@ -1793,19 +1950,39 @@ mod repeat_tests {
             question: "Walk me through the architecture.".to_owned(),
             ..StartRecord::default()
         });
-        repo.finished(1, false, AnswerState::Done, "Gateway, limiter, store.", "", None, 10, 20);
-        assert!(repo.answered_before("Walk me through the architecture?").is_some());
-        assert!(repo.answered_before("Walk me through the deployment.").is_none());
+        repo.finished(
+            1,
+            false,
+            AnswerState::Done,
+            "Gateway, limiter, store.",
+            "",
+            None,
+            10,
+            20,
+        );
+        assert!(repo
+            .answered_before("Walk me through the architecture?")
+            .is_some());
+        assert!(repo
+            .answered_before("Walk me through the deployment.")
+            .is_none());
         assert!(repo.answered_before("Tell me more").is_none());
     }
 
     #[test]
     fn a_request_without_a_question_mark_is_a_question() {
-        assert!(is_request("Erzählen Sie mir von der komplexesten Java-Anwendung, die Sie entwickelt haben."));
-        assert!(is_request("Tell me about the most complex Java application you have developed."));
+        assert!(is_request(
+            "Erzählen Sie mir von der komplexesten Java-Anwendung, die Sie entwickelt haben."
+        ));
+        assert!(is_request(
+            "Tell me about the most complex Java application you have developed."
+        ));
         assert!(!is_request("Hi hoffe du fühlst dich gut - fangen wir an."));
         assert!(!is_request("Give me a second."));
-        assert!(asks_something("Erklären Sie die interne Funktionsweise von Spring-Transaktionen.", TurnKind::Other));
+        assert!(asks_something(
+            "Erklären Sie die interne Funktionsweise von Spring-Transaktionen.",
+            TurnKind::Other
+        ));
     }
 
     #[test]
@@ -1821,10 +1998,24 @@ mod repeat_tests {
             question: "Walk me through the architecture.".to_owned(),
             ..StartRecord::default()
         });
-        repo.finished(1, false, AnswerState::Done, "Gateway, limiter, store.", "", None, 10, 20);
+        repo.finished(
+            1,
+            false,
+            AnswerState::Done,
+            "Gateway, limiter, store.",
+            "",
+            None,
+            10,
+            20,
+        );
         let again = "Walk me through the architecture of a rate limiter for a public API that handles fifty thousand requests per second.";
-        assert_eq!(repo.answered_before(again).map(|cached| cached.turn_id), Some(1));
-        assert!(repo.answered_before("How do you handle distributed transactions across services?").is_none());
+        assert_eq!(
+            repo.answered_before(again).map(|cached| cached.turn_id),
+            Some(1)
+        );
+        assert!(repo
+            .answered_before("How do you handle distributed transactions across services?")
+            .is_none());
     }
 
     #[test]
@@ -1836,11 +2027,23 @@ mod repeat_tests {
             question: "Walk me through the architecture.".to_owned(),
             ..StartRecord::default()
         });
-        repo.finished(1, false, AnswerState::Done, "Gateway, limiter, store.", "", None, 10, 20);
+        repo.finished(
+            1,
+            false,
+            AnswerState::Done,
+            "Gateway, limiter, store.",
+            "",
+            None,
+            10,
+            20,
+        );
         let full = "How would you design a rate limiter for a public API that handles fifty thousand requests per second?";
         assert!(repo.answered_before(full).is_none());
         repo.remember_asks(1, &[full.to_owned()]);
-        assert_eq!(repo.answered_before(full).map(|cached| cached.turn_id), Some(1));
+        assert_eq!(
+            repo.answered_before(full).map(|cached| cached.turn_id),
+            Some(1)
+        );
     }
 }
 
@@ -1861,7 +2064,14 @@ mod diagram_steps_tests {
             "The client calls the API gateway.".to_owned(),
             "The gateway asks Redis for a token.".to_owned(),
         ];
-        repo.diagram(1, "data_flow", "flowchart", "flowchart LR\nA-->B", &steps, false);
+        repo.diagram(
+            1,
+            "data_flow",
+            "flowchart",
+            "flowchart LR\nA-->B",
+            &steps,
+            false,
+        );
         let state = repo.snapshot();
         let diagram = state.turns[0].answers[0].diagram.as_ref().expect("diagram");
         assert_eq!(diagram.steps, steps);

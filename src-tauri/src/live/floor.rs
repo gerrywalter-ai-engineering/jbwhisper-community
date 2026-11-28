@@ -295,7 +295,10 @@ impl Floor {
         self.held_pause_ms[index] = 0;
         let mut items: Vec<Held> = self.held[index].drain(..).collect();
         while tail > 0 {
-            match items.iter().rposition(|item| matches!(item, Held::Audio(_))) {
+            match items
+                .iter()
+                .rposition(|item| matches!(item, Held::Audio(_)))
+            {
                 Some(at) => {
                     items.remove(at);
                     tail -= 1;
@@ -342,12 +345,18 @@ mod tests {
         let mut floor = Floor::new(1_000);
         assert!(floor.audio(I, vec![1], false, 0).is_some());
         assert_eq!(floor.holder(), None, "quiet audio alone takes nothing");
-        assert_eq!(floor.transcript(I, "Are you an AI?".into()).as_deref(), Some("Are you an AI?"));
+        assert_eq!(
+            floor.transcript(I, "Are you an AI?".into()).as_deref(),
+            Some("Are you an AI?")
+        );
         floor.words(I, 100);
         assert_eq!(floor.holder(), Some(I), "its words gave it the floor");
 
         // Agent 02 is no longer dropped as "before the interviewer spoke".
-        assert!(floor.audio(A, vec![2], true, 600).is_none(), "held while 01 speaks");
+        assert!(
+            floor.audio(A, vec![2], true, 600).is_none(),
+            "held while 01 speaks"
+        );
         // While the words still take time to say, the floor stays.
         assert_eq!(floor.tick(1_500, [true, false]), None);
         // Said and quiet: Agent 02 goes, with what it held.
@@ -372,7 +381,10 @@ mod tests {
             "the interviewer starts"
         );
         // Agent 02 jumps in during the question.
-        assert!(floor.audio(A, vec![2], true, 1_000).is_none(), "held, not heard");
+        assert!(
+            floor.audio(A, vec![2], true, 1_000).is_none(),
+            "held, not heard"
+        );
         assert!(floor.transcript(A, "I led".into()).is_none());
         // The question is still playing out.
         assert_eq!(floor.tick(1_500, [true, false]), None);
@@ -431,7 +443,9 @@ mod tests {
 
     /// 40 ms of 24 kHz PCM16 at one amplitude: 0 is digital silence.
     fn pcm(amplitude: i16) -> Vec<u8> {
-        std::iter::repeat_n(amplitude.to_le_bytes(), 960).flatten().collect()
+        std::iter::repeat_n(amplitude.to_le_bytes(), 960)
+            .flatten()
+            .collect()
     }
 
     #[test]
@@ -443,22 +457,36 @@ mod tests {
         assert!(floor.audio(I, pcm(6_000), true, 0).is_some());
         assert!(floor.tick(2_000, [false, false]).is_none());
         assert!(floor.audio(A, pcm(6_000), true, 2_000).is_some());
-        assert!(floor.audio(I, pcm(6_000), true, 2_100).is_none(), "held: Agent 02 has the floor");
+        assert!(
+            floor.audio(I, pcm(6_000), true, 2_100).is_none(),
+            "held: Agent 02 has the floor"
+        );
         for n in 0..1_500u64 {
             floor.audio(I, pcm(0), false, 2_140 + n * 40);
             floor.audio(A, pcm(6_000), true, 2_140 + n * 40);
         }
-        let (agent, held) = floor.tick(70_000, [false, false]).expect("the floor passes");
+        let (agent, held) = floor
+            .tick(70_000, [false, false])
+            .expect("the floor passes");
         assert_eq!(agent, I);
-        let audio = held.iter().filter(|item| matches!(item, Held::Audio(_))).count();
-        assert_eq!(audio, 1, "the speech only; pauses beyond 700 ms and trailing silence dropped");
+        let audio = held
+            .iter()
+            .filter(|item| matches!(item, Held::Audio(_)))
+            .count();
+        assert_eq!(
+            audio, 1,
+            "the speech only; pauses beyond 700 ms and trailing silence dropped"
+        );
     }
 
     #[test]
     fn speech_is_voiced_and_streamed_pauses_are_not() {
         assert!(voiced(&pcm(6_000)), "about -15 dBFS: speech");
         assert!(!voiced(&pcm(0)), "digital silence");
-        assert!(!voiced(&pcm(40)), "about -58 dBFS: a quiet stream, not a voice");
+        assert!(
+            !voiced(&pcm(40)),
+            "about -58 dBFS: a quiet stream, not a voice"
+        );
     }
 
     #[test]
@@ -470,8 +498,13 @@ mod tests {
             assert!(floor.audio(I, pcm(0), false, t).is_some());
         }
         // Agent 02 answers while that silence is still arriving.
-        assert!(floor.audio(A, pcm(6_000), true, 500).is_none(), "held until the question has played out");
-        let (agent, held) = floor.tick(800, [false, false]).expect("the answer is released 700 ms after the last word");
+        assert!(
+            floor.audio(A, pcm(6_000), true, 500).is_none(),
+            "held until the question has played out"
+        );
+        let (agent, held) = floor
+            .tick(800, [false, false])
+            .expect("the answer is released 700 ms after the last word");
         assert_eq!(agent, A);
         assert_eq!(held.len(), 1);
     }
@@ -494,7 +527,10 @@ mod tests {
             floor.audio(A, pcm(0), false, t);
         }
         assert_eq!(floor.tick(800, [false, false]), None);
-        assert!(floor.audio(I, pcm(6_000), true, 900).is_some(), "Agent 01 asks the next question");
+        assert!(
+            floor.audio(I, pcm(6_000), true, 900).is_some(),
+            "Agent 01 asks the next question"
+        );
         assert_eq!(floor.holder(), Some(I));
     }
 
@@ -511,12 +547,29 @@ mod tests {
     #[test]
     fn agent_01_opens_and_agent_02_cannot_speak_first() {
         let mut floor = Floor::new(700);
-        assert!(floor.audio(A, pcm(6_000), true, 0).is_none(), "a greeting before the interviewer is dropped");
-        assert!(floor.transcript(A, "Hi, thanks for having me".into()).is_none());
-        assert_eq!(floor.tick(800, [false, false]), None, "and nothing of it is queued");
-        assert!(floor.audio(I, pcm(6_000), true, 1_000).is_some(), "the interviewer opens");
-        assert!(floor.audio(A, pcm(6_000), true, 1_200).is_none(), "now held for its turn, not dropped");
-        let (agent, _) = floor.tick(2_000, [false, false]).expect("released after the question");
+        assert!(
+            floor.audio(A, pcm(6_000), true, 0).is_none(),
+            "a greeting before the interviewer is dropped"
+        );
+        assert!(floor
+            .transcript(A, "Hi, thanks for having me".into())
+            .is_none());
+        assert_eq!(
+            floor.tick(800, [false, false]),
+            None,
+            "and nothing of it is queued"
+        );
+        assert!(
+            floor.audio(I, pcm(6_000), true, 1_000).is_some(),
+            "the interviewer opens"
+        );
+        assert!(
+            floor.audio(A, pcm(6_000), true, 1_200).is_none(),
+            "now held for its turn, not dropped"
+        );
+        let (agent, _) = floor
+            .tick(2_000, [false, false])
+            .expect("released after the question");
         assert_eq!(agent, A);
     }
 
@@ -530,7 +583,9 @@ mod tests {
         assert_eq!(floor.tick(900, [false, false]), None);
         floor.audio(I, pcm(6_000), true, 1_000);
         floor.transcript(I, " of, and what your part in it was?".into());
-        let (agent, _) = floor.tick(1_800, [false, false]).expect("the question is finished");
+        let (agent, _) = floor
+            .tick(1_800, [false, false])
+            .expect("the question is finished");
         assert_eq!(agent, A);
     }
 
@@ -542,7 +597,10 @@ mod tests {
         floor.audio(A, pcm(6_000), true, 300);
         floor.transcript(A, "I would split the service.".into());
         assert_eq!(floor.tick(1_300, [false, false]), None);
-        assert!(floor.tick(1_400, [false, false]).is_some(), "twice the quiet, whatever the words");
+        assert!(
+            floor.tick(1_400, [false, false]).is_some(),
+            "twice the quiet, whatever the words"
+        );
     }
 
     #[test]
@@ -552,8 +610,15 @@ mod tests {
         floor.transcript(I, "How would you shard it?".into());
         floor.audio(A, pcm(6_000), true, 100);
         floor.transcript(A, "By tenant.".into());
-        assert_eq!(floor.tick(900, [false, false]), None, "Agent 01 may still go on");
-        assert_eq!(floor.tick(1_000, [false, false]).map(|(agent, _)| agent), Some(A));
+        assert_eq!(
+            floor.tick(900, [false, false]),
+            None,
+            "Agent 01 may still go on"
+        );
+        assert_eq!(
+            floor.tick(1_000, [false, false]).map(|(agent, _)| agent),
+            Some(A)
+        );
     }
 
     #[test]
@@ -563,9 +628,16 @@ mod tests {
         floor.transcript(I, "Tell me about the outage.".into());
         assert!(floor.audio(A, pcm(6_000), true, 200).is_none());
         assert!(floor.transcript(A, "Mm-hm.".into()).is_none());
-        assert_eq!(floor.tick(800, [false, false]), None, "nothing worth the floor");
+        assert_eq!(
+            floor.tick(800, [false, false]),
+            None,
+            "nothing worth the floor"
+        );
         assert_eq!(floor.holder(), None);
-        assert!(floor.audio(I, pcm(6_000), true, 900).is_some(), "the floor is free again");
+        assert!(
+            floor.audio(I, pcm(6_000), true, 900).is_some(),
+            "the floor is free again"
+        );
     }
 
     #[test]

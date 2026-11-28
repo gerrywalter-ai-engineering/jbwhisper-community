@@ -841,7 +841,9 @@ pub(crate) type Rect = (i32, i32, u32, u32);
 /// answer the rest. Never smaller than the overlays' readable minimum.
 pub(crate) fn startup_layout(area: Rect, ticker_min: u32) -> (Rect, Rect, Rect) {
     let (x, y, width, height) = area;
-    let main_width = (width * 2 / 5).max(480).min(width.saturating_sub(minimum_size(OverlayKind::Answer).0));
+    let main_width = (width * 2 / 5)
+        .max(480)
+        .min(width.saturating_sub(minimum_size(OverlayKind::Answer).0));
     let right_x = x.saturating_add(i32::try_from(main_width).unwrap_or(0));
     let right_width = width.saturating_sub(main_width);
     let ticker_height = (height / 3)
@@ -859,8 +861,12 @@ pub(crate) fn startup_layout(area: Rect, ticker_min: u32) -> (Rect, Rect, Rect) 
 
 fn place(window: &WebviewWindow, rect: Rect) -> Result<()> {
     let (x, y, width, height) = rect;
-    window.set_size(PhysicalSize::new(width, height)).map_err(tauri_error)?;
-    window.set_position(PhysicalPosition::new(x, y)).map_err(tauri_error)
+    window
+        .set_size(PhysicalSize::new(width, height))
+        .map_err(tauri_error)?;
+    window
+        .set_position(PhysicalPosition::new(x, y))
+        .map_err(tauri_error)
 }
 
 /// Lay the windows out for an interview: the app left, ticker and answer
@@ -881,7 +887,12 @@ pub async fn arrange_for_interview(app: &AppHandle) -> Result<()> {
     // The ticker's unfolded height, in physical pixels on this display.
     let ticker_min = (f64::from(TICKER_EXPANDED_HEIGHT) * monitor.scale_factor()).round() as u32;
     let (main_rect, ticker_rect, answer_rect) = startup_layout(
-        (area.position.x, area.position.y, area.size.width, area.size.height),
+        (
+            area.position.x,
+            area.position.y,
+            area.size.width,
+            area.size.height,
+        ),
         ticker_min,
     );
     if main.is_maximized().unwrap_or(false) {
@@ -917,7 +928,13 @@ pub async fn restore_on_launch(app: &AppHandle) {
     if !signed_in {
         return;
     }
-    if app.state::<AppState>().config().await.overlay.arrange_at_start {
+    if app
+        .state::<AppState>()
+        .config()
+        .await
+        .overlay
+        .arrange_at_start
+    {
         if let Err(error) = arrange_for_interview(app).await {
             tracing::warn!(target: "windows", %error, "could not arrange the windows at launch");
         }
@@ -2308,8 +2325,16 @@ mod layout_tests {
         // A 1920 x 1080 display with a 48 px taskbar.
         let (main, ticker, answer) = startup_layout((0, 0, 1920, 1032), 520);
         assert_eq!(main, (0, 0, 768, 1032), "the app: the left 40 %");
-        assert_eq!(ticker, (768, 0, 1152, 520), "the ticker: top right, its unfolded height");
-        assert_eq!(answer, (768, 520, 1152, 512), "the answer: under it, the rest, not covered");
+        assert_eq!(
+            ticker,
+            (768, 0, 1152, 520),
+            "the ticker: top right, its unfolded height"
+        );
+        assert_eq!(
+            answer,
+            (768, 520, 1152, 512),
+            "the answer: under it, the rest, not covered"
+        );
         // Together they fill the work area exactly.
         assert_eq!(main.2 + ticker.2, 1920);
         assert_eq!(ticker.3 + answer.3, 1032);
@@ -2328,8 +2353,14 @@ mod layout_tests {
     fn a_small_screen_still_gets_readable_boxes() {
         let (main, ticker, answer) = startup_layout((0, 0, 1024, 600), 520);
         assert!(main.2 >= 480 || main.2 + 300 == 1024);
-        assert!(usable_size(OverlayKind::Ticker, ticker.2, ticker.3), "{ticker:?}");
-        assert!(usable_size(OverlayKind::Answer, answer.2, answer.3), "{answer:?}");
+        assert!(
+            usable_size(OverlayKind::Ticker, ticker.2, ticker.3),
+            "{ticker:?}"
+        );
+        assert!(
+            usable_size(OverlayKind::Answer, answer.2, answer.3),
+            "{answer:?}"
+        );
     }
 
     #[test]
@@ -2337,6 +2368,9 @@ mod layout_tests {
         // The answer window that came back hidden under the ticker.
         assert!(!usable_size(OverlayKind::Answer, 160, 28));
         assert!(usable_size(OverlayKind::Answer, 720, 460));
-        assert!(usable_size(OverlayKind::Ticker, 1400, 96), "the ticker's default fits");
+        assert!(
+            usable_size(OverlayKind::Ticker, 1400, 96),
+            "the ticker's default fits"
+        );
     }
 }

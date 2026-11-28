@@ -31,9 +31,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter as _, Manager as _};
 
-use crate::answer::engine::{
-    AnswerError, AnswerStarted, AnswerVariant,
-};
+use crate::answer::engine::{AnswerError, AnswerStarted, AnswerVariant};
 use crate::context::{EvidenceSource, PackedEvidence};
 use crate::error::{AppError, Result};
 use crate::retrieval::AnswerMode;
@@ -224,7 +222,11 @@ pub async fn session_evidence(app: &AppHandle) -> Vec<PackedEvidence> {
 /// about what is visible. A file keeps retrieval's choice when retrieval found
 /// a reason to weave in the candidate's notes ("how do I fit this job
 /// description?"), and is otherwise answered from the file.
-pub fn attached_answer_mode(retrieved: AnswerMode, origin: Option<ContextOrigin>, requires_code: bool) -> AnswerMode {
+pub fn attached_answer_mode(
+    retrieved: AnswerMode,
+    origin: Option<ContextOrigin>,
+    requires_code: bool,
+) -> AnswerMode {
     if requires_code {
         return AnswerMode::Coding;
     }
@@ -253,7 +255,10 @@ fn headline(text: &str, limit: usize) -> String {
     if flat.chars().count() <= limit {
         flat
     } else {
-        format!("{}…", flat.chars().take(limit).collect::<String>().trim_end())
+        format!(
+            "{}…",
+            flat.chars().take(limit).collect::<String>().trim_end()
+        )
     }
 }
 
@@ -263,11 +268,7 @@ fn headline(text: &str, limit: usize) -> String {
 /// otherwise what the screens are. A spoken question, when one is current,
 /// leads — it is what the interviewer actually asked — with the screens named
 /// after it.
-pub fn reading_question(
-    analysis: &ScreenAnalysis,
-    subject: &str,
-    typed: Option<&str>,
-) -> String {
+pub fn reading_question(analysis: &ScreenAnalysis, subject: &str, typed: Option<&str>) -> String {
     let present = |value: &Option<String>| {
         value
             .as_deref()
@@ -278,11 +279,17 @@ pub fn reading_question(
     let (verb, seen) = if let Some(task) = present(&analysis.task) {
         ("Solve", format!("the task on {subject}: {task}"))
     } else if let Some(problem) = present(&analysis.problem) {
-        ("Explain and fix", format!("the problem on {subject}: {problem}"))
+        (
+            "Explain and fix",
+            format!("the problem on {subject}: {problem}"),
+        )
     } else {
         (
             "Explain",
-            format!("what is on {subject} ({})", headline(&analysis.screen_type, 120)),
+            format!(
+                "what is on {subject} ({})",
+                headline(&analysis.screen_type, 120)
+            ),
         )
     };
     match typed {
@@ -511,7 +518,9 @@ pub async fn ask(app: &AppHandle, request: AskRequest) -> Result<AskOutcome> {
     let typed = attachment::clean_question(request.question.as_deref())?;
     let Some(input) = request.attachment else {
         let Some(question) = typed else {
-            return Err(AppError::validation("type a question or attach something first"));
+            return Err(AppError::validation(
+                "type a question or attach something first",
+            ));
         };
         require_assistance(app).await?;
         let placement = Placement {
@@ -524,7 +533,9 @@ pub async fn ask(app: &AppHandle, request: AskRequest) -> Result<AskOutcome> {
 
     let loaded = tauri::async_runtime::spawn_blocking(move || attachment::load(input))
         .await
-        .map_err(|error| AppError::internal(format!("reading the attachment stopped: {error}")))??;
+        .map_err(|error| {
+            AppError::internal(format!("reading the attachment stopped: {error}"))
+        })??;
 
     match loaded {
         LoadedAttachment::Image { name, image } => {
@@ -557,7 +568,9 @@ pub async fn ask(app: &AppHandle, request: AskRequest) -> Result<AskOutcome> {
             )
             .await?;
             let analysis = analysis::require_legible(reading.value).map_err(|_| {
-                AppError::validation("the image could not be read clearly; attach a sharper or larger one")
+                AppError::validation(
+                    "the image could not be read clearly; attach a sharper or larger one",
+                )
             })?;
             let question = reading_question(&analysis, "the attached image", typed.as_deref());
             let context = AttachedContext {
@@ -662,7 +675,9 @@ async fn dispatch(
     }
     let origin = context.as_ref().map(|context| context.origin);
     let label = context.as_ref().map(|context| context.label.clone());
-    let requires_code = context.as_ref().is_some_and(|context| context.requires_code);
+    let requires_code = context
+        .as_ref()
+        .is_some_and(|context| context.requires_code);
 
     // The block appears now, with the question, so the person sees that the
     // screen was read and what it was read as. The engine's own start event
@@ -686,8 +701,19 @@ async fn dispatch(
     );
     // What was shown joins the turn it now belongs to, on the record.
     if let (Some(context), Some(turn_id)) = (&context, state.interview.turn_of(version)) {
-        let attachment_id = format!("{}-{version}", if context.origin.is_screen() { "screen" } else { "file" });
-        let kind = if context.origin.is_screen() { "screen" } else { "file" };
+        let attachment_id = format!(
+            "{}-{version}",
+            if context.origin.is_screen() {
+                "screen"
+            } else {
+                "file"
+            }
+        );
+        let kind = if context.origin.is_screen() {
+            "screen"
+        } else {
+            "file"
+        };
         let summary = format!("{}: {}", context.label, headline(&context.text, 240));
         state.interview.attachment(
             turn_id,
@@ -740,7 +766,11 @@ async fn dispatch(
             ),
         )
         .await
-        .unwrap_or_else(|_| Err(AppError::cancelled("the answer took too long and was stopped")));
+        .unwrap_or_else(|_| {
+            Err(AppError::cancelled(
+                "the answer took too long and was stopped",
+            ))
+        });
         // Agent 02 answering out loud: it says the prepared answer, rather
         // than knowing the screen and reading the task back.
         if let Ok(run) = &outcome {
@@ -785,7 +815,10 @@ mod tests {
     fn an_ask_outside_a_session_starts_practice_and_inside_one_keeps_it() {
         // Live test: the button outside an interview was always refused.
         assert!(needs_practice_session(false));
-        assert!(!needs_practice_session(true), "a running session keeps its own rules");
+        assert!(
+            !needs_practice_session(true),
+            "a running session keeps its own rules"
+        );
     }
 
     fn context(id: u64, origin: ContextOrigin, text: &str) -> AttachedContext {
@@ -825,10 +858,16 @@ mod tests {
         let file = context(2, ContextOrigin::Pdf, "task").evidence(100);
 
         assert!(screen.id.starts_with(SCREEN_EVIDENCE_PREFIX));
-        assert!(!is_uploaded_evidence(&screen.id), "screen text follows the capture switch");
+        assert!(
+            !is_uploaded_evidence(&screen.id),
+            "screen text follows the capture switch"
+        );
         assert!(is_uploaded_evidence(&file.id));
         assert_eq!(file.source, EvidenceSource::Screen);
-        assert!(!file.supports_personal_claim, "a pasted file is not the candidate's history");
+        assert!(
+            !file.supports_personal_claim,
+            "a pasted file is not the candidate's history"
+        );
         assert!(file.origin.contains("item 2"));
     }
 
@@ -842,7 +881,10 @@ mod tests {
         let evidence = evidence_for(&items);
 
         assert_eq!(evidence.len(), 2);
-        assert!(evidence[0].text.contains("the rest was cut"), "the older one is shortened");
+        assert!(
+            evidence[0].text.contains("the rest was cut"),
+            "the older one is shortened"
+        );
         assert_eq!(evidence[1].text, long, "the newest is whole");
     }
 
@@ -854,11 +896,17 @@ mod tests {
 
         let kept = memory.recent(Some("s1"));
         assert_eq!(kept.iter().map(|c| c.id).collect::<Vec<_>>(), [1, 2]);
-        assert!(memory.recent(Some("s2")).is_empty(), "another session sees nothing");
+        assert!(
+            memory.recent(Some("s2")).is_empty(),
+            "another session sees nothing"
+        );
         assert!(memory.recent(None).is_empty());
 
         memory.remember(Some("s2".into()), context(3, ContextOrigin::Text, "c"));
-        assert!(memory.recent(Some("s1")).is_empty(), "a new session starts empty");
+        assert!(
+            memory.recent(Some("s1")).is_empty(),
+            "a new session starts empty"
+        );
         assert_eq!(memory.recent(Some("s2")).len(), 1);
     }
 
@@ -878,12 +926,31 @@ mod tests {
     #[test]
     fn the_answer_mode_follows_what_was_attached() {
         use AnswerMode::{Coding, Hybrid, ModelOnly, RagDominant, ScreenDominant};
-        assert_eq!(attached_answer_mode(RagDominant, Some(ContextOrigin::Screens), false), ScreenDominant);
-        assert_eq!(attached_answer_mode(Hybrid, Some(ContextOrigin::Screens), true), Coding);
-        assert_eq!(attached_answer_mode(ModelOnly, Some(ContextOrigin::Image), false), ScreenDominant);
-        assert_eq!(attached_answer_mode(ModelOnly, Some(ContextOrigin::Pdf), false), ScreenDominant);
-        assert_eq!(attached_answer_mode(RagDominant, Some(ContextOrigin::Text), false), RagDominant);
-        assert_eq!(attached_answer_mode(Hybrid, None, false), Hybrid, "a typed question keeps retrieval's mode");
+        assert_eq!(
+            attached_answer_mode(RagDominant, Some(ContextOrigin::Screens), false),
+            ScreenDominant
+        );
+        assert_eq!(
+            attached_answer_mode(Hybrid, Some(ContextOrigin::Screens), true),
+            Coding
+        );
+        assert_eq!(
+            attached_answer_mode(ModelOnly, Some(ContextOrigin::Image), false),
+            ScreenDominant
+        );
+        assert_eq!(
+            attached_answer_mode(ModelOnly, Some(ContextOrigin::Pdf), false),
+            ScreenDominant
+        );
+        assert_eq!(
+            attached_answer_mode(RagDominant, Some(ContextOrigin::Text), false),
+            RagDominant
+        );
+        assert_eq!(
+            attached_answer_mode(Hybrid, None, false),
+            Hybrid,
+            "a typed question keeps retrieval's mode"
+        );
     }
 
     #[test]
@@ -901,8 +968,15 @@ mod tests {
 
     #[test]
     fn without_a_task_the_question_names_the_problem_or_the_screens() {
-        let problem = reading_question(&reading(None, Some("KeyError: 'id' on line 12")), "screen 01", None);
-        assert_eq!(problem, "Explain and fix the problem on screen 01: KeyError: 'id' on line 12");
+        let problem = reading_question(
+            &reading(None, Some("KeyError: 'id' on line 12")),
+            "screen 01",
+            None,
+        );
+        assert_eq!(
+            problem,
+            "Explain and fix the problem on screen 01: KeyError: 'id' on line 12"
+        );
 
         let neither = reading_question(&reading(None, None), "screens 01–02", None);
         assert!(neither.starts_with("Explain what is on screens 01–02 ("));
@@ -925,11 +999,21 @@ mod tests {
     #[test]
     fn a_text_attachment_is_summarised_by_its_first_line() {
         assert_eq!(
-            text_question(AttachmentKind::Pdf, "task.pdf", "\nBuild a rate limiter\nDetails…", None),
+            text_question(
+                AttachmentKind::Pdf,
+                "task.pdf",
+                "\nBuild a rate limiter\nDetails…",
+                None
+            ),
             "Answer the attached PDF `task.pdf`: Build a rate limiter"
         );
         assert_eq!(
-            text_question(AttachmentKind::Text, "a.txt", "whatever", Some("What is wrong here?")),
+            text_question(
+                AttachmentKind::Text,
+                "a.txt",
+                "whatever",
+                Some("What is wrong here?")
+            ),
             "What is wrong here?"
         );
     }
@@ -969,18 +1053,27 @@ mod tests {
             r#"{"attachment":{"source":"bytes","name":"image.png","mime":"image/png","base64":"AAAA"}}"#,
         )
         .unwrap();
-        assert!(matches!(pasted.attachment, Some(AttachmentInput::Bytes { .. })));
+        assert!(matches!(
+            pasted.attachment,
+            Some(AttachmentInput::Bytes { .. })
+        ));
 
         let dropped: AskRequest = serde_json::from_str(
             r#"{"question":"summarise","attachment":{"source":"path","path":"C:\\task.pdf"}}"#,
         )
         .unwrap();
-        assert!(matches!(dropped.attachment, Some(AttachmentInput::Path { .. })));
+        assert!(matches!(
+            dropped.attachment,
+            Some(AttachmentInput::Path { .. })
+        ));
 
         let long: AskRequest = serde_json::from_str(
             r#"{"attachment":{"source":"text","name":"pasted text","text":"lots"}}"#,
         )
         .unwrap();
-        assert!(matches!(long.attachment, Some(AttachmentInput::Text { .. })));
+        assert!(matches!(
+            long.attachment,
+            Some(AttachmentInput::Text { .. })
+        ));
     }
 }
