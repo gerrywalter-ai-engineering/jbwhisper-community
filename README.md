@@ -32,7 +32,7 @@ Going Pro: open **https://jobblynt.com/jobblynt/jbwhisper/**, switch to the paid
 
 ## Install
 
-1. Download `JBWhisper Community_<version>_x64-setup.exe` from
+1. Download `JBWhisper-Community_<version>_x64-setup.exe` from
    [Releases](https://github.com/gerrywalter-ai-engineering/jbwhisper-community/releases)
    and check it against `SHA256SUMS.txt`.
 2. Run it. The installer is not code-signed yet, so Windows SmartScreen may warn:
