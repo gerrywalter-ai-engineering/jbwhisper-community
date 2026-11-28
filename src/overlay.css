@@ -1,0 +1,2023 @@
+/*
+ * Overlay windows.
+ *
+ * These sit on top of a video call and a code editor, so the priorities are:
+ * readable over an arbitrary background, obviously not part of the application
+ * underneath, and quiet enough to ignore. In JBWhisper's identity they are the
+ * ink of the JB brand tile as glass, with one coral for the question. The blur itself is native acrylic —
+ * `backdrop-filter` has nothing behind it inside a transparent window.
+ */
+
+/*
+ * One palette for both overlays.
+ *
+ * These were a hundred literal `rgb(246 245 243 / 9%)` calls, and the drift
+ * showed: five different hairline strengths, four greys for the same rank of
+ * text, pills that agreed on nothing but their radius. The result read as
+ * assembled rather than designed, which on a window somebody has open in front
+ * of an interviewer is the whole of the problem.
+ *
+ * Named by *rank* rather than by colour — `--ov-text-2` is "the second-loudest
+ * thing", not "the grey one" — so a block can be restyled without a new token
+ * for every use.
+ */
+html[data-window='ticker'],
+html[data-window='answer'] {
+  background: transparent;
+
+  /* Surfaces, in the order they stack. */
+  --ov-glass: rgb(18 18 17 / 68%);
+  --ov-raised: rgb(246 245 243 / 5%);
+  --ov-raised-hover: rgb(246 245 243 / 12%);
+  --ov-sunken: rgb(10 10 9 / 45%);
+
+  /* Hairlines. Two weights and no more: one to separate, one to enclose. */
+  --ov-line: rgb(246 245 243 / 8%);
+  --ov-line-strong: rgb(246 245 243 / 14%);
+
+  /* Text, loudest first. */
+  --ov-text-1: #f6f5f3;
+  --ov-text-2: rgb(246 245 243 / 72%);
+  --ov-text-3: rgb(246 245 243 / 50%);
+
+  /*
+   * The question. JobBlynt coral, lifted a step so it clears AA on the ink
+   * glass, and the only coral on the answer window — which is what makes it
+   * findable: nothing else competes for the eye at that hue, so "where does
+   * this answer start" is answered without reading a word.
+   */
+  --ov-question: #ff7a63;
+  --ov-question-dim: rgb(255 122 99 / 55%);
+
+  /* State. Live, grounded, cut off, failed — in that order of frequency.
+     Live is a cool periwinkle so it never reads as the coral question. */
+  --ov-live: #aeb6ef;
+  --ov-good: #4fc08d;
+  --ov-warn: #f0b85a;
+  --ov-bad: #ffb3a6;
+
+  --ov-radius-lg: 14px;
+  --ov-radius: 10px;
+  --ov-radius-sm: 7px;
+  --ov-pill: 999px;
+}
+
+html[data-window='ticker'] body,
+html[data-window='answer'] body {
+  background: transparent;
+  overflow: hidden;
+  /* The glass has its own inset; the window itself must not add any. */
+  margin: 0;
+  user-select: none;
+}
+
+.overlay {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  /* No inset. The six pixels here left a transparent margin around the glass,
+     and against a bright background that margin read as a hard rectangle drawn
+     around the overlay — the edge somebody sees is the window's, not the
+     design's. The glass fills the window and its own radius shapes it. */
+  padding: 0;
+  transition: opacity 140ms ease;
+}
+
+.overlay__glass {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 0 18px;
+  /* No border at all. Any line here is a rectangle drawn on top of whatever
+     is behind the overlay, and over a video call that is exactly what it looks
+     like. Depth comes from the shadow and the fill instead. */
+  border: none;
+  border-radius: 18px;
+  /* Sits under the native acrylic; enough on its own if acrylic is
+     unavailable, which happens in some remote sessions. A touch lighter and
+     bluer than before, so it sits over a video call without becoming a black
+     rectangle on it. */
+  background: rgb(18 18 17 / 68%);
+  /* Two shadows: a soft lift, and a close contact shadow that keeps the
+     rounded corners legible against a light background. */
+  box-shadow:
+    0 24px 60px -24px rgb(0 0 0 / 65%),
+    0 2px 8px -4px rgb(0 0 0 / 45%);
+  color: #f6f5f3;
+  overflow: hidden;
+}
+
+.overlay__glass--column {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+}
+
+.overlay__controls {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.overlay__controls--inline {
+  margin-left: 0;
+}
+
+.overlay__button {
+  padding: 4px 10px;
+  border: 1px solid var(--ov-line-strong);
+  border-radius: var(--ov-radius-sm);
+  background: var(--ov-raised);
+  color: var(--ov-text-2);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.overlay__button:hover {
+  background: var(--ov-raised-hover);
+  color: var(--ov-text-1);
+}
+
+.overlay__button:focus-visible {
+  outline: 2px solid var(--ov-live);
+  outline-offset: 2px;
+}
+
+.overlay__button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* --- ticker ---------------------------------------------------------------- */
+
+/* The same pill shape the answer header uses, for the same reason: these are
+   the same rank of statement and should not look like different kinds. */
+.ticker__source,
+.ticker__room {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: var(--ov-pill);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ticker__source {
+  background: rgb(174 182 239 / 16%);
+  color: #aeb6ef;
+}
+
+.ticker__source--bad {
+  background: rgb(255 138 120 / 18%);
+  color: var(--ov-bad);
+}
+
+/* How many interviewers have been heard. Only rendered past one, where it is
+   the difference between "they asked" and "one of them asked". */
+.ticker__room {
+  background: rgb(240 184 90 / 16%);
+  color: var(--ov-warn);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The interview controls. Always visible, unlike lock/hide, which are
+   arrangement: somebody stopping the listening because the conversation turned
+   private cannot be asked to find the overlay with a pointer first. */
+.ticker__controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.ticker__control {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--ov-line-strong);
+  border-radius: var(--ov-radius);
+  background: var(--ov-raised);
+  color: var(--ov-text-2);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.ticker__control:hover:not(:disabled) {
+  background: var(--ov-raised-hover);
+  color: var(--ov-text-1);
+}
+
+.ticker__control:focus-visible {
+  outline: 2px solid var(--ov-live);
+  outline-offset: 2px;
+}
+
+.ticker__control:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Starting a session brings up audio, a socket and the conversation engine.
+   That takes a moment, and a button that looks identical while it happens is
+   one somebody presses again. */
+.ticker__control--busy {
+  animation: ticker-control-working 900ms ease-in-out infinite;
+}
+
+@keyframes ticker-control-working {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker__control--busy {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/* On is stated in colour as well as shape. Someone glancing at this mid-
+   sentence reads the colour, not the glyph. */
+.ticker__control--on {
+  border-color: rgb(174 182 239 / 45%);
+  background: rgb(174 182 239 / 18%);
+  color: #aeb6ef;
+}
+
+.ticker__control-error {
+  color: var(--ov-bad);
+  font-weight: 600;
+  cursor: help;
+}
+
+/* --- ask: type, paste or drop ----------------------------------------------
+ *
+ * A compact field beside the controls. One line, so it never needs a
+ * scrollbar; the status under it is a single ellipsed line with the full text
+ * in its tooltip. A drag anywhere over the overlay lights it up as the target.
+ */
+.ticker__ask {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  flex: 0 1 320px;
+  min-width: 180px;
+}
+
+.ticker__ask-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 3px 0 8px;
+  border: 1px solid var(--ov-line-strong);
+  border-radius: var(--ov-radius);
+  background: var(--ov-sunken);
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+}
+
+.ticker__ask-field:focus-within {
+  border-color: rgb(174 182 239 / 55%);
+}
+
+.ticker__ask--drop .ticker__ask-field {
+  border-style: dashed;
+  border-color: var(--ov-live);
+  background: rgb(174 182 239 / 12%);
+}
+
+.ticker__ask-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ov-text-1);
+  font: inherit;
+  font-size: 12px;
+}
+
+.ticker__ask-input::placeholder {
+  color: var(--ov-text-3);
+}
+
+.ticker__ask-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  max-width: 150px;
+  padding: 1px 2px 1px 7px;
+  border-radius: var(--ov-pill);
+  background: rgb(174 182 239 / 16%);
+  color: var(--ov-live);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ticker__ask-chip-remove {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ticker__ask-chip-remove:hover {
+  background: rgb(246 245 243 / 12%);
+}
+
+.ticker__ask-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--ov-radius) - 3px);
+  background: transparent;
+  color: var(--ov-text-2);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ticker__ask-button:hover:not(:disabled) {
+  background: var(--ov-raised-hover);
+  color: var(--ov-text-1);
+}
+
+.ticker__ask-button:focus-visible {
+  outline: 2px solid var(--ov-live);
+  outline-offset: 1px;
+}
+
+.ticker__ask-button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.ticker__ask-button--send:not(:disabled) {
+  background: rgb(174 182 239 / 18%);
+  color: var(--ov-live);
+}
+
+.ticker__ask-status {
+  height: 14px;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ov-text-3);
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ticker__ask-status--bad {
+  color: var(--ov-bad);
+}
+
+/* The glass is a column once the conversation can drop out of it. */
+.overlay--ticker .overlay__glass {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0 18px;
+}
+
+.ticker__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  height: 84px;
+}
+
+.overlay--expanded .ticker__row {
+  height: 64px;
+  border-bottom: 1px solid rgb(246 245 243 / 7%);
+}
+
+.ticker__line {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  /* Scrolls rather than ellipsing. An ellipsis at the right edge hides
+     precisely the words arriving right now. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  color: var(--ov-text-1);
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  scrollbar-width: none;
+}
+
+.ticker__line::-webkit-scrollbar {
+  display: none;
+}
+
+.ticker__line--idle {
+  opacity: 0.65;
+}
+
+/* A run still running with nothing happening: in place of the line, with the
+   same Stop the main window's dialog offers. Ellipsed, never scrolled; the full
+   text is in the tooltip. */
+.ticker__idle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid rgb(240 184 90 / 45%);
+  border-radius: var(--ov-radius);
+  background: rgb(240 184 90 / 12%);
+}
+
+.ticker__idle-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ov-text-1);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ticker__idle-text strong {
+  color: var(--ov-warn);
+  font-weight: 600;
+}
+
+.ticker__idle-button {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--ov-line-strong);
+  border-radius: var(--ov-radius);
+  background: var(--ov-raised);
+  color: var(--ov-text-1);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ticker__idle-button:hover:not(:disabled) {
+  background: var(--ov-raised-hover);
+}
+
+.ticker__idle-button:focus-visible {
+  outline: 2px solid var(--ov-live);
+  outline-offset: 2px;
+}
+
+.ticker__idle-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.ticker__idle-button--stop {
+  border-color: rgb(240 184 90 / 60%);
+  background: rgb(240 184 90 / 22%);
+  color: var(--ov-warn);
+}
+
+/* The right tenth: hovering it opens the conversation. A region rather than a
+   button, because reaching for a small target is not something to ask of
+   somebody mid-interview. */
+.ticker__reveal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 10%;
+  min-width: 44px;
+  align-self: stretch;
+  border-left: 1px solid rgb(246 245 243 / 7%);
+  color: rgb(246 245 243 / 48%);
+  font-size: 13px;
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease;
+}
+
+.ticker__reveal:hover,
+.ticker__reveal--open {
+  color: rgb(246 245 243 / 92%);
+  background: rgb(246 245 243 / 6%);
+}
+
+.ticker__conversation {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 0 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ticker__history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ticker__history li {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 12px;
+  align-items: baseline;
+  padding: 5px 8px;
+  border-radius: var(--ov-radius-sm);
+}
+
+/* Alternating bands rather than rules: a rule between every turn of a fast
+   conversation is more lines than text. */
+.ticker__history li:nth-child(odd) {
+  background: rgb(246 245 243 / 3.5%);
+}
+
+/* The line still being spoken. Dimmed, because it can still change. */
+.ticker__pending {
+  opacity: 0.7;
+  font-style: italic;
+}
+
+.ticker__who {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.72;
+  /* A long speaker name truncates rather than pushing the words sideways. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ticker__who--system {
+  color: #aeb6ef;
+}
+
+.ticker__who--microphone {
+  color: #b6e8cf;
+}
+
+.ticker__empty {
+  margin: 0;
+  opacity: 0.6;
+  font-size: 13px;
+}
+
+/* --- answer ---------------------------------------------------------------- */
+
+/*
+ * The status bar. Everything here is a fact about the newest answer, so it is
+ * one row of small type at one rank — the answer itself is what should be loud,
+ * and a header competing with it is a header in the way.
+ */
+.answer__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--ov-line);
+  /* A touch darker than the body, so the reading surface is the lighter of the
+     two and the eye settles there rather than at the top of the window. */
+  background: rgb(10 10 9 / 22%);
+}
+
+/* One shape for every small stated fact in the header, so they read as a row of
+   the same kind of thing rather than as five unrelated badges. */
+.answer__mode,
+.answer__grounded,
+.answer__count {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--ov-pill);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.answer__mode {
+  background: rgb(174 182 239 / 16%);
+  color: #d4d8f5;
+}
+
+.answer__spacer {
+  flex: 1;
+  align-self: stretch;
+}
+
+.answer__body {
+  flex: 1;
+  /* The offset parent for the answer blocks. Without it their `offsetTop` is
+     measured against `.overlay` and includes the header, and every jump from
+     the rail lands one header too low. */
+  position: relative;
+  padding: 14px 16px 18px;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.55;
+  /* Answers are read, and sometimes copied. */
+  user-select: text;
+}
+
+.answer__placeholder {
+  margin: 0;
+  color: var(--ov-text-3);
+  font-size: 13px;
+}
+
+/* --- the answer rail -------------------------------------------------------
+ *
+ * One marker per answer on screen, pinned to the right edge and drawn outside
+ * the glass, which clips its own content. With a panel's worth of answers
+ * stacked, finding the one that just arrived meant scrolling and reading; this
+ * makes it a single click at a fixed place on the screen.
+ *
+ * Colour carries recency, set per marker as --tone from `railTone`: newest
+ * bright cyan, each older one stepping toward violet and dimming. Position
+ * already gives order, so the ramp is what makes "the latest" findable without
+ * counting. State beats recency where they disagree - a failure is red and a
+ * cut-off answer amber wherever it sits, because those are not degrees of old.
+ */
+.answer__rail {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transform: translateY(-50%);
+}
+
+.answer__marker {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--tone);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  color: var(--tone);
+  font: inherit;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  /* Only the paint transitions. Position and size are what a reader tracks
+     out of the corner of their eye, and moving them mid-interview is noise. */
+  transition:
+    background-color 90ms ease,
+    box-shadow 90ms ease;
+}
+
+.answer__marker:hover {
+  background: color-mix(in srgb, var(--tone) 45%, transparent);
+}
+
+/* The one being read. Filled rather than merely outlined, because at this size
+   a border weight is not a difference anybody sees in passing. */
+.answer__marker--on {
+  background: var(--tone);
+  color: #121211;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone) 30%, transparent);
+}
+
+.answer__marker-number {
+  pointer-events: none;
+}
+
+/* State, which outranks recency. */
+.answer__marker--failed {
+  --tone: #ff8a78;
+}
+
+.answer__marker--cut {
+  --tone: #f0b85a;
+}
+
+/* Still arriving. The pulse is the only moving thing on the rail, so it reads
+   as "this one is not finished" without a legend. */
+.answer__marker--writing {
+  animation: answer-marker-pulse 1.3s ease-in-out infinite;
+}
+
+@keyframes answer-marker-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone) 55%, transparent);
+  }
+
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer__marker--writing {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone) 40%, transparent);
+  }
+}
+
+/* Room for the rail, so a line of text never runs under it. */
+.answer__body--railed {
+  padding-right: 32px;
+}
+
+/* --- scrollbars -----------------------------------------------------------
+ *
+ * Styling a Chromium scrollbar at all makes it draw its full furniture,
+ * including a stepper button at each end. Those are the two little arrows: they
+ * are native Windows chrome, they do not take the overlay's colours, and on a
+ * frameless panel floating over a video call they read as a piece of somebody
+ * else's application. Removed everywhere in the overlays, thumb kept.
+ *
+ * Declared as a descendant rule so the diagram blocks and any future scroller
+ * inherit it rather than each having to remember.
+ */
+.overlay ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.overlay ::-webkit-scrollbar-button,
+.overlay ::-webkit-scrollbar-corner {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.overlay ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.overlay ::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: rgb(246 245 243 / 13%);
+}
+
+.overlay ::-webkit-scrollbar-thumb:hover {
+  background: rgb(246 245 243 / 22%);
+}
+
+/* The ticker keeps no bar at all. It scrolls sideways beneath a single line of
+   text, so a bar there would sit on the words rather than beside them - the
+   rule above is a default for panels, and this is the exception that was
+   already deliberate. Re-stated because the two selectors otherwise tie on
+   specificity and the later one would win.  */
+.overlay .ticker__line::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* --- resize grips ---------------------------------------------------------- */
+
+/*
+ * A frameless window has no resize border, so these are it. 6px is the
+ * smallest that stays comfortably grabbable at 100% scaling.
+ */
+.resize {
+  position: absolute;
+  z-index: 10;
+}
+
+.resize--north,
+.resize--south {
+  left: 8px;
+  right: 8px;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.resize--north {
+  top: 0;
+}
+
+.resize--south {
+  bottom: 0;
+}
+
+.resize--east,
+.resize--west {
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.resize--east {
+  right: 0;
+}
+
+.resize--west {
+  left: 0;
+}
+
+.resize--northwest,
+.resize--northeast,
+.resize--southwest,
+.resize--southeast {
+  width: 12px;
+  height: 12px;
+}
+
+.resize--northwest {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.resize--southeast {
+  bottom: 0;
+  right: 0;
+  cursor: nwse-resize;
+}
+
+.resize--northeast {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.resize--southwest {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+/* --- the answer, as it is written ------------------------------------------ */
+
+/* Whether anything in the candidate's own notes backs a personal claim. Stated
+   rather than implied: reading out an ungrounded anecdote as if it were
+   remembered is the failure this application exists to avoid, and the person
+   reading is the last line of defence. */
+.answer__grounded {
+  border-color: var(--ov-line-strong);
+  color: var(--ov-text-3);
+}
+
+.answer__grounded--yes {
+  border-color: rgb(79 192 141 / 45%);
+  background: rgb(79 192 141 / 10%);
+  color: var(--ov-good);
+}
+
+.answer__timing {
+  flex: none;
+  color: var(--ov-text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The answer language (Auto / EN / DE): always in the header, small. */
+.answer__language {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ov-text-3);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.answer__language:hover {
+  color: var(--ov-text);
+}
+
+.answer__language--set {
+  border-color: rgb(79 192 141 / 45%);
+  color: var(--ov-good);
+}
+
+/*
+ * The question, as the title of the answer under it.
+ *
+ * It used to be a 12px line at 60% opacity above a 16px answer — quieter than
+ * the text it labelled, which is backwards. With several answers stacked, the
+ * question is the only thing that says *which* one you are looking at, and
+ * finding that at a glance is the difference between reading the right answer
+ * aloud and reading the previous one.
+ *
+ * So: an h1, warm orange, and the loudest thing in the block. The colour is
+ * doing work rather than decorating — it is the one hue on this window that is
+ * not a warning, so the eye lands on it without having to parse anything.
+ * Never the same orange as `--ov-warn`: "cut off" and "here is the question"
+ * must not look alike.
+ */
+.answer__question {
+  margin: 0;
+  color: var(--ov-question);
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  /* A long question wraps rather than scrolling the panel sideways. */
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* Answers other than the newest keep the colour and lose the shout: still
+   findable when scrolling back, no longer competing with the live one. */
+.answer__entry--earlier .answer__question {
+  color: var(--ov-question-dim);
+  font-size: 16px;
+}
+
+.answer__title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.answer__title .answer__question {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The selector sits on the heading's optical baseline rather than its box top,
+   which is a couple of pixels lower than flex-start puts it. */
+.answer__title .answer__variant-selector {
+  margin-top: 2px;
+}
+
+/* A segmented control: three mutually exclusive readings of one answer, so it
+   is one object with a selection inside it rather than three buttons. */
+.answer__variant-selector {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--ov-line-strong);
+  border-radius: var(--ov-radius-sm);
+  background: var(--ov-sunken);
+}
+
+.answer__variant-button {
+  min-width: 52px;
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ov-text-3);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.answer__variant-button:hover:not(:disabled) {
+  background: var(--ov-raised);
+  color: var(--ov-text-1);
+}
+
+.answer__variant-button--on {
+  background: rgb(174 182 239 / 20%);
+  color: #d4d8f5;
+}
+
+.answer__variant-button:focus-visible {
+  outline: 2px solid var(--ov-live);
+  outline-offset: 1px;
+}
+
+.answer__variant-button:disabled {
+  cursor: default;
+  opacity: 0.34;
+}
+
+/*
+ * One answer, as a card.
+ *
+ * A horizontal rule between blocks was not enough separation. Two answers to
+ * two different questions ran together as one column of prose, and the reader
+ * had to find the join — mid-interview, while talking. A card has an edge you
+ * cannot read past by accident.
+ *
+ * The left rail carries state, in the one place the eye already is when it
+ * comes back to the panel: cyan while the answer is being written, quiet when
+ * it has finished, amber when it was cut off, red when it failed. That is the
+ * same vocabulary the rail markers use, so the map and the thing it maps agree.
+ */
+.answer__entry {
+  position: relative;
+  padding: 14px 16px 14px 17px;
+  border: 1px solid var(--ov-line);
+  border-left: 3px solid var(--ov-line-strong);
+  border-radius: var(--ov-radius);
+  background: var(--ov-sunken);
+  transition: border-color 160ms ease, opacity 160ms ease;
+}
+
+.answer__entry + .answer__entry {
+  margin-top: 12px;
+}
+
+/* The one being read aloud. */
+.answer__entry--current {
+  background: rgb(246 245 243 / 4%);
+}
+
+/* Reference, not the live answer. Dimmed rather than hidden — an interviewer
+   asking again before you have answered is exactly what this stack is for. */
+.answer__entry--earlier {
+  opacity: 0.72;
+}
+
+.answer__entry--earlier:hover {
+  opacity: 1;
+}
+
+.answer__entry--writing {
+  border-left-color: var(--ov-live);
+}
+
+.answer__entry--cut {
+  border-left-color: var(--ov-warn);
+}
+
+.answer__entry--failed {
+  border-left-color: var(--ov-bad);
+}
+
+/* Said plainly rather than implied by the text simply stopping: a sentence
+   frozen mid-word looks exactly like one still being written. */
+.answer__superseded {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 0;
+  padding: 7px 10px;
+  border: 1px solid rgb(240 184 90 / 26%);
+  border-radius: var(--ov-radius-sm);
+  background: rgb(240 184 90 / 8%);
+  color: var(--ov-warn);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* The one action on an answer block, drawn only while the pointer is over the
+   overlay. Right-aligned and dim: it is there to be found once, not to compete
+   with the answer somebody is reading aloud. */
+.answer__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.answer__count {
+  background: var(--ov-raised);
+  color: var(--ov-text-2);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.answer__sections {
+  display: grid;
+  gap: 14px;
+}
+
+/* Compared side by side, the two need a visible gutter or the reader's eye
+   wraps from the end of one line straight into the other column. */
+.answer__sections--compare {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.answer__section {
+  min-width: 0;
+}
+
+.answer__sections--compare .answer__section + .answer__section {
+  padding-left: 18px;
+  border-left: 1px solid var(--ov-line);
+}
+
+.answer__section-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 8px;
+}
+
+/* Kept even when only one variant is on screen. It is tempting to hide it as
+   redundant, but "Grounded" alone on the section is how the reader knows which
+   of the two they are about to say out loud — and that is the one distinction
+   this application must never leave to inference. */
+.answer__section-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ov-text-2);
+}
+
+.answer__section-tone {
+  padding: 2px 7px;
+  border: 1px solid var(--ov-line-strong);
+  border-radius: var(--ov-pill);
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--ov-text-3);
+}
+
+.answer__section-tone--grounded {
+  border-color: rgb(79 192 141 / 42%);
+  color: #4fc08d;
+}
+
+.answer__section-tone--not-grounded,
+.answer__section-tone--unavailable {
+  border-color: rgb(240 184 90 / 32%);
+  color: #f6d28f;
+}
+
+.answer__grounded-error {
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid rgb(240 184 90 / 25%);
+  border-radius: 6px;
+  background: rgb(240 184 90 / 8%);
+  color: #f6d28f;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/*
+ * The words somebody says out loud.
+ *
+ * Read at a glance, from a window over a video call, while listening to
+ * somebody else — so it is set larger and looser than the size of the panel
+ * suggests, and in the brightest text on the window. `1.65` rather than the
+ * 1.55 elsewhere: the reader is finding their place again after every glance up
+ * at the camera, and leading is what makes that cheap.
+ */
+.answer__text {
+  color: var(--ov-text-1);
+  font-size: 16px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Side by side, two columns share the width one had. */
+.answer__sections--compare .answer__text {
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+/* A diagram's meaning is its shape, and proportional text pulls the arrows off
+   the boxes. Monospace, tight leading, and its own scroll so a wide one cannot
+   push the panel sideways. */
+.answer__diagram {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(181, 178, 171, 0.25);
+  border-radius: 8px;
+  background: rgba(18, 18, 17, 0.45);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+/* The rendered diagram.
+
+   Capped in height rather than left to grow: this window sits over somebody's
+   screen share, and a tall diagram that pushed the answer text off the bottom
+   would cost the reader the thing they are actually reading aloud. Past the cap
+   it scrolls, which is the right trade — the text is the priority and the
+   picture is support. */
+.answer__figure {
+  margin: 10px 0 4px;
+  padding: 0;
+}
+
+.answer__figure-caption {
+  margin: 0 0 4px;
+  font-size: 11px;
+  color: rgba(181, 178, 171, 0.85);
+}
+
+.answer__figure-svg {
+  max-height: 320px;
+  padding: 8px 10px;
+  border: 1px solid rgba(181, 178, 171, 0.25);
+  border-radius: 8px;
+  background: rgba(18, 18, 17, 0.45);
+  overflow: auto;
+}
+
+.answer__figure-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* --- diagrams in the question field and the overview ------------------------
+ *
+ * The same rendered SVG in a small box: a thumbnail beside a block's question,
+ * and the overview strip pinned under the header, which always holds the newest
+ * diagram so the architecture stays in view while later questions stream. The
+ * SVG is scaled to fit by its own viewBox; nothing here scrolls, and where
+ * something does (the thumbnail row) it shows no bar.
+ */
+.answer__thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--ov-radius-sm);
+  background: var(--ov-sunken);
+}
+
+.answer__thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* Mermaid writes an inline max-width for its full-size layout. */
+  max-width: none !important;
+  pointer-events: none;
+}
+
+.answer__thumb--small {
+  width: 64px;
+  height: 40px;
+  padding: 3px;
+}
+
+.answer__thumb--large {
+  width: 100%;
+  height: 112px;
+  padding: 6px 8px;
+}
+
+/* Rendering, or would not render: the kind's name stands in. */
+.answer__thumb--text {
+  padding: 3px 5px;
+  color: var(--ov-text-3);
+  font-size: 9.5px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.answer__thumb-button {
+  flex: none;
+  padding: 1px;
+  border: 1px solid var(--ov-line-strong);
+  border-radius: var(--ov-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Narrow windows stack the title as a grid; the thumbnail keeps its size. */
+.answer__title > .answer__thumb-button {
+  justify-self: start;
+}
+
+.answer__thumb-button:hover {
+  border-color: rgb(255 122 99 / 45%);
+}
+
+.answer__thumb-button--on {
+  border-color: var(--ov-question-dim);
+}
+
+.answer__thumb-button:focus-visible,
+.answer__overview-main:focus-visible,
+.answer__overview-item:focus-visible {
+  outline: 2px solid var(--ov-live);
+  outline-offset: 1px;
+}
+
+/* Opened under the question: still the question field, so it sits between the
+   heading and the answer rather than after the text. */
+.answer__title + .answer__figure {
+  margin: -4px 0 12px;
+}
+
+.answer__overview {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--ov-line);
+  background: rgb(10 10 9 / 14%);
+}
+
+.answer__overview-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.answer__overview-main:hover .answer__thumb {
+  outline: 1px solid rgb(255 122 99 / 35%);
+}
+
+.answer__overview-caption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11.5px;
+}
+
+.answer__overview-number,
+.answer__overview-item-number {
+  flex: none;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: var(--ov-pill);
+  background: rgb(255 122 99 / 18%);
+  color: var(--ov-question);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 16px;
+  text-align: center;
+}
+
+.answer__overview-question {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ov-question-dim);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Earlier diagrams. Scrolls sideways past a handful, with no bar. */
+.answer__overview-list {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  max-width: 45%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.overlay .answer__overview-list::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.answer__overview--closed .answer__overview-list {
+  max-width: 70%;
+}
+
+.answer__overview-item {
+  position: relative;
+  flex: none;
+  padding: 1px;
+  border: 1px solid var(--ov-line);
+  border-radius: var(--ov-radius-sm);
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.answer__overview-item:hover,
+.answer__overview-item--latest,
+.answer__overview-item--on {
+  opacity: 1;
+}
+
+.answer__overview-item--on {
+  border-color: var(--ov-question-dim);
+}
+
+.answer__overview-item .answer__overview-item-number {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+}
+
+.answer__overview-toggle {
+  flex: none;
+  align-self: flex-start;
+}
+
+.answer__cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: text-bottom;
+  background: #aeb6ef;
+  animation: answer-blink 1.1s steps(2, start) infinite;
+}
+
+@keyframes answer-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer__cursor {
+    animation: none;
+  }
+}
+
+.answer__model {
+  margin: 10px 0 0;
+  color: var(--ov-text-3);
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+@media (max-width: 560px) {
+  .answer__title {
+    display: grid;
+  }
+
+  .answer__variant-selector {
+    width: 100%;
+  }
+
+  .answer__variant-button {
+    flex: 1;
+  }
+
+  .answer__sections--compare {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A failure is shown. A blank overlay reads as "still thinking", which is the
+   worst thing to believe while somebody waits for you to speak. */
+.answer__failure {
+  margin: 12px 0 10px;
+  padding: 9px 11px;
+  border: 1px solid rgb(255 138 120 / 38%);
+  border-radius: var(--ov-radius-sm);
+  background: rgb(255 138 120 / 10%);
+  color: var(--ov-bad);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* No question above it, so it needs no top margin to separate it from one. */
+.answer__entry > .answer__failure:first-child {
+  margin-top: 0;
+}
+
+/* The pin. Same weight as the controls beside it until it is on, at which
+   point it says so in colour — the overlay's position is not otherwise
+   something you can see is deliberate. */
+.overlay__pin {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgb(246 245 243 / 10%);
+  border-radius: 8px;
+  background: rgb(246 245 243 / 5%);
+  color: rgb(246 245 243 / 60%);
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.overlay__pin:hover {
+  background: rgb(246 245 243 / 12%);
+  color: rgb(246 245 243 / 92%);
+}
+
+.overlay__pin--on {
+  border-color: rgb(174 182 239 / 45%);
+  background: rgb(174 182 239 / 20%);
+  color: #d4d8f5;
+}
+
+/* --- live workspace: switches -------------------------------------------- */
+
+.live-switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.live-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--ov-line-strong);
+  border-radius: var(--ov-pill);
+  background: var(--ov-raised);
+  color: var(--ov-text-2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.live-switch:hover:not(:disabled) {
+  background: var(--ov-raised-hover);
+}
+
+.live-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.live-switch--on {
+  border-color: var(--ov-live);
+  color: var(--ov-text-1);
+}
+
+.live-switch__word {
+  font-weight: 600;
+}
+
+.live-switch--on .live-switch__word {
+  color: var(--ov-live);
+}
+
+.live-switches__answerer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  color: var(--ov-text-3);
+  font-size: 12px;
+}
+
+.live-switches__error {
+  flex-basis: 100%;
+  color: var(--ov-bad);
+  font-size: 12px;
+}
+
+.live-switches--compact .live-switch__label {
+  font-size: 11px;
+}
+/* --- live workspace: the upper overlay's slide strip ---------------------- */
+
+.workspace {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--ov-line);
+}
+
+.workspace__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.workspace__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--ov-pill);
+  background: transparent;
+  color: var(--ov-text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.workspace__tab:hover {
+  background: var(--ov-raised-hover);
+}
+
+.workspace__tab--on {
+  border-color: var(--ov-line-strong);
+  background: var(--ov-raised);
+  color: var(--ov-text-1);
+}
+
+.workspace__count {
+  color: var(--ov-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace__slide {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.workspace__item {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-height: 0;
+}
+
+.workspace__step {
+  flex: 0 0 32px;
+  border: 1px solid var(--ov-line);
+  border-radius: var(--ov-radius-sm);
+  background: var(--ov-raised);
+  color: var(--ov-text-2);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.workspace__step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.workspace__content {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--ov-line);
+  border-radius: var(--ov-radius);
+  background: var(--ov-sunken);
+  scrollbar-width: none;
+}
+
+.workspace__content::-webkit-scrollbar {
+  display: none;
+}
+
+.workspace__content--selected {
+  border-color: var(--ov-live);
+}
+
+.workspace__question {
+  margin: 0 0 4px;
+  color: var(--ov-question);
+  font-size: 14px;
+}
+
+.workspace__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: var(--ov-text-3);
+  font-size: 12px;
+}
+
+.workspace__answer {
+  margin: 0;
+  color: var(--ov-text-1);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.workspace__chip {
+  padding: 1px 7px;
+  border: 1px solid var(--ov-line-strong);
+  border-radius: var(--ov-pill);
+  color: var(--ov-text-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace__pre {
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: var(--ov-radius-sm);
+  background: rgb(0 0 0 / 35%);
+  color: var(--ov-text-1);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 12px;
+  white-space: pre;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.workspace__pre::-webkit-scrollbar {
+  display: none;
+}
+
+.workspace__copy {
+  min-height: 24px;
+  margin-left: auto;
+}
+
+.workspace__thumb {
+  display: block;
+  max-width: 100%;
+  max-height: 160px;
+  margin: 4px 0;
+  border-radius: var(--ov-radius-sm);
+}
+
+.workspace__dots {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  color: var(--ov-text-3);
+  font-size: 11px;
+}
+
+.workspace__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ov-line-strong);
+}
+
+.workspace__dot--on {
+  background: var(--ov-live);
+}
+
+@media (max-width: 600px) {
+  .workspace__tab {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
+/* --- live workspace: the answer field's turn parts ------------------------ */
+
+.answer__turn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: var(--ov-text-3);
+  font-size: 12px;
+}
+
+.answer__turn--selected .answer__turn-chip {
+  border-color: var(--ov-live);
+  color: var(--ov-live);
+}
+
+.answer__turn-chip {
+  min-height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.answer__basis--grounded {
+  color: var(--ov-good);
+}
+
+.answer__basis-change {
+  color: var(--ov-warn);
+}
+
+.answer__notes {
+  margin: 6px 0;
+  border: 1px solid var(--ov-line-strong);
+  border-left: 3px solid var(--ov-good);
+  border-radius: var(--ov-radius-sm);
+  background: var(--ov-raised);
+}
+
+.answer__notes--partial {
+  border-left-color: var(--ov-line-strong);
+}
+
+.answer__notes-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ov-text-2);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.answer__notes-label {
+  color: var(--ov-text-1);
+  font-weight: 600;
+}
+
+.answer__notes-strength {
+  color: var(--ov-text-3);
+}
+
+.answer__notes-fold {
+  overflow: hidden;
+  color: var(--ov-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.answer__note {
+  margin: 0;
+  padding: 4px 10px 8px;
+}
+
+.answer__note-source {
+  color: var(--ov-live);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.answer__note-source:hover {
+  text-decoration: underline;
+}
+
+.answer__note-text {
+  margin: 4px 0 0;
+  color: var(--ov-text-1);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.answer__part-label {
+  margin: 8px 0 2px;
+  color: var(--ov-text-3);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.answer__live {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--ov-line-strong);
+}
+
+.answer__code-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.answer__code-card {
+  padding: 6px 8px;
+  border: 1px solid var(--ov-line);
+  border-radius: var(--ov-radius-sm);
+  background: var(--ov-sunken);
+}
+
+.answer__attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.answer__attachment {
+  margin: 0;
+  color: var(--ov-text-3);
+  font-size: 11px;
+}
+
+.answer__attachment img {
+  display: block;
+  max-width: 120px;
+  max-height: 80px;
+  border-radius: var(--ov-radius-sm);
+}
+.ticker__conversation-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.ticker__search {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--ov-line-strong);
+  border-radius: var(--ov-pill);
+  background: var(--ov-sunken);
+  color: var(--ov-text-1);
+  font: inherit;
+  font-size: 12px;
+}
+
+.ticker__turn-chip {
+  min-height: 22px;
+  margin-right: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ticker__latest {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  background: var(--ov-glass);
+}
+/* Where Agent 02 is in its answer: spoken, and the sentence it is on now. */
+.answer__spoken {
+  color: var(--ov-text-1);
+  background: rgb(174 182 239 / 14%);
+  border-radius: 3px;
+}
+
+.answer__now {
+  color: var(--ov-text-1);
+  background: rgb(246 245 243 / 16%);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px rgb(246 245 243 / 16%);
+}
+.workspace__note {
+  margin-top: 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--ov-good);
+}
+
+.ticker__conversation-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ticker__conversation-bar .ticker__search {
+  flex: 1;
+}
+
+/* Under a diagram: the walk through it, step by step (spec §4). */
+.diagram-steps {
+  margin: 6px 0 10px;
+  padding-left: 20px;
+  font-size: 0.92em;
+  line-height: 1.45;
+  opacity: 0.9;
+}
+.diagram-steps li + li {
+  margin-top: 3px;
+}

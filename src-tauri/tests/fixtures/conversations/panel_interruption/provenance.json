@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedOn": "2026-09-04",
+  "generator": "generate_fixture.ps1",
+  "host": {
+    "os": "Microsoft Windows NT 10.0.26200.0",
+    "systemSpeechAssembly": "System.Speech, Version=4.0.0.0",
+    "ffmpeg": "8.1.1-full_build-www.gyan.dev"
+  },
+  "synthesis": {
+    "engine": "Windows System.Speech.Synthesis.SpeechSynthesizer",
+    "rate": 0,
+    "volume": 100,
+    "voices": {
+      "priya": "Microsoft Hazel Desktop",
+      "tom": "Microsoft David Desktop",
+      "candidate": "Microsoft Zira Desktop",
+      "host": "Microsoft Hedda Desktop"
+    },
+    "textAuthority": "manifest.json events[].text",
+    "layoutAuthority": "manifest.json events[].startMs/endMs"
+  },
+  "output": {
+    "format": "RIFF PCM signed 16-bit little-endian, mono, 16000 Hz",
+    "durationMs": 57000,
+    "integrityAuthority": "manifest.json speakers[].sha256"
+  },
+  "rights": {
+    "scriptCopyright": "project-authored test text",
+    "containsHumanVoiceOrBiometricData": false,
+    "redistributionScope": "repository test fixture only; not included in application packaging",
+    "status": "internal_test_use_approved_external_redistribution_requires_legal_review",
+    "notes": "No voice engine or voice model is redistributed. Microsoft documentation permits saving SpeechSynthesizer output to a wave file but does not provide an explicit fixture-redistribution grant; preserve this restriction until reviewed."
+  }
+}

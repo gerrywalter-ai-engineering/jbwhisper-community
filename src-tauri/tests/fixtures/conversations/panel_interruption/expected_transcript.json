@@ -1,0 +1,20 @@
+{
+  "$schema": "expected_transcript.schema.json",
+  "schemaVersion": "1.0.0",
+  "fixtureId": "panel_interruption_v1",
+  "segments": [
+    {"id":"priya_welcome","source":"system","speaker":"priya","role":"interviewer","startMs":500,"endMs":8448,"text":"Welcome. I'm Priya, the recruiter. I will begin, then Tom will lead the architecture questions.","overlapGroup":null,"kind":"statement"},
+    {"id":"priya_handoff","source":"system","speaker":"priya","role":"interviewer","startMs":9000,"endMs":13115,"text":"Tom, please take over for the architecture section.","overlapGroup":null,"kind":"handoff"},
+    {"id":"tom_question","source":"system","speaker":"tom","role":"interviewer","startMs":13500,"endMs":20685,"text":"Thanks, Priya. I'm Tom. How did you isolate the latency regression in your retrieval pipeline?","overlapGroup":null,"kind":"question"},
+    {"id":"candidate_answer","source":"microphone","speaker":"candidate","role":"candidate","startMs":21000,"endMs":30120,"text":"I split the request into retrieval and generation spans, then compared the p ninety-five latency before and after the index change.","overlapGroup":1,"kind":"answer"},
+    {"id":"tom_interrupts_candidate","source":"system","speaker":"tom","role":"interviewer","startMs":25500,"endMs":30655,"text":"Sorry to interrupt. Was that measured at p ninety-five or p ninety-nine?","overlapGroup":1,"kind":"interruption"},
+    {"id":"tom_followup","source":"system","speaker":"tom","role":"interviewer","startMs":31500,"endMs":38745,"text":"Before you continue, did the trace separate retrieval time from generation time in the same request?","overlapGroup":2,"kind":"question"},
+    {"id":"candidate_interrupts_tom","source":"microphone","speaker":"candidate","role":"candidate","startMs":35000,"endMs":43660,"text":"Yes, and I can answer that now. The trace used separate clocks and the retrieval spike explained most of the regression.","overlapGroup":2,"kind":"interruption"},
+    {"id":"priya_backchannel","source":"system","speaker":"priya","role":"interviewer","startMs":38000,"endMs":38600,"text":"Right.","overlapGroup":2,"kind":"backchannel"},
+    {"id":"host_timecheck","source":"microphone","speaker":"host","role":"host","startMs":45000,"endMs":51940,"text":"I'm the host. We have ten minutes left, so please move to the final question.","overlapGroup":null,"kind":"host_turn"},
+    {"id":"tom_confirmation","source":"system","speaker":"tom","role":"interviewer","startMs":52500,"endMs":55782,"text":"That distinction is exactly what I wanted to confirm.","overlapGroup":3,"kind":"statement"}
+  ],
+  "echoes": [
+    {"id":"tom_confirmation_mic_echo","canonicalSegment":"tom_confirmation","source":"microphone","startMs":52620,"endMs":55902,"expectedDisposition":"duplicate"}
+  ]
+}

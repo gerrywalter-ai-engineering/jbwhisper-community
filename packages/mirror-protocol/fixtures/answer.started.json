@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "seq": 1,
+  "ts": 1756771200000,
+  "t": "answer.started",
+  "p": {
+    "version": 1,
+    "variant": "original",
+    "question": "How would you scale it?",
+    "answerMode": "hybrid",
+    "grounded": true
+  }
+}

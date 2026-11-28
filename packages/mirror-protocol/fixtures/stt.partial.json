@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "seq": 1,
+  "ts": 1756771200000,
+  "t": "stt.partial",
+  "p": {
+    "source": "system",
+    "text": "How would you",
+    "startedAtMs": 1000,
+    "receivedAtMs": 1200
+  }
+}

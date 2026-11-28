@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://secondbrain.local/schemas/vad-conversation-fixture-v1.json",
+  "title": "Source-aware conversation fixture",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "schemaVersion", "fixtureId", "seed", "sampleRate", "durationMs", "clock", "speakers", "events", "echoes"],
+  "properties": {
+    "$schema": {"const": "manifest.schema.json"},
+    "schemaVersion": {"const": "1.0.0"},
+    "fixtureId": {"type": "string", "minLength": 1},
+    "seed": {"type": "integer", "minimum": 0},
+    "sampleRate": {"const": 16000},
+    "durationMs": {"type": "integer", "minimum": 1},
+    "clock": {"enum": ["accelerated", "realtime"]},
+    "speakers": {
+      "type": "array",
+      "minItems": 4,
+      "items": {"$ref": "#/$defs/speaker"}
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/event"}
+    },
+    "echoes": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/echo"}
+    }
+  },
+  "$defs": {
+    "speaker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "displayName", "role", "input", "sha256"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "displayName": {"type": "string", "minLength": 1},
+        "role": {"enum": ["candidate", "interviewer", "host", "unknown"]},
+        "input": {"type": "string", "pattern": "^[^/\\\\]+\\.wav$"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "speaker", "source", "startMs", "endMs", "text", "labels"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "speaker": {"type": "string"},
+        "source": {"enum": ["system", "microphone", "aux", "synthetic"]},
+        "startMs": {"type": "integer", "minimum": 0},
+        "endMs": {"type": "integer", "minimum": 1},
+        "text": {"type": "string", "minLength": 1},
+        "labels": {"type": "array", "minItems": 1, "items": {"type": "string"}, "uniqueItems": true},
+        "interrupts": {"type": "string"}
+      }
+    },
+    "echo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "event", "source", "startMs", "endMs", "gainDb"],
+      "properties": {
+        "id": {"type": "string"},
+        "event": {"type": "string"},
+        "source": {"enum": ["system", "microphone", "aux", "synthetic"]},
+        "startMs": {"type": "integer", "minimum": 0},
+        "endMs": {"type": "integer", "minimum": 1},
+        "gainDb": {"type": "number", "maximum": 0}
+      }
+    }
+  }
+}

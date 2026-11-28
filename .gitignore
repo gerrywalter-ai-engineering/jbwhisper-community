@@ -1,0 +1,76 @@
+# --- secrets -----------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- node --------------------------------------------------------------------
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+
+# --- rust --------------------------------------------------------------------
+target/
+**/*.rs.bk
+Cargo.lock.orig
+
+# Machine-local cargo settings — a developer pointing the build output at a
+# different disk, for instance. Never committed: the paths inside only exist on
+# one machine, and CI runs cargo in these directories on its own runners.
+.cargo/config.toml
+**/.cargo/config.toml
+
+# --- tauri -------------------------------------------------------------------
+src-tauri/target/
+src-tauri/gen/
+
+# --- local application data --------------------------------------------------
+# Nothing the app produces at runtime belongs in version control.
+data/
+recordings/
+screenshots/
+sessions/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+vault-index/
+benchmarks/results/
+
+# --- logs --------------------------------------------------------------------
+logs/
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# --- editors / os ------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.recommended.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Benchmark reports are local measurements of one machine.
+src-tauri/target/benchmarks/
+
+# A personal vault kept next to the code. Notes are personal; the app points at it by config.
+SB_*_interview/
+
+# Expo/React Native install for the Android companion.
+mobile/node_modules/
+# Gradle's own scratch state inside the local native module. Regenerated on
+# every build, and it includes lock files that are meaningless off this machine.
+mobile/**/.gradle/
+mobile/**/build/
+mobile/.expo/
+mobile/android/
+mobile/ios/
+
+# Full-size sources for scripts/make-art.mjs; the WebP in src/assets/art ships.
+scripts/art-src/

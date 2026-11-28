@@ -1,0 +1,6 @@
+# Worker (both engines)
+websockets>=13
+numpy>=1.24
+pillow>=10
+# musetalk engine only: MuseTalk's own requirements.txt plus
+# opencv-python, torch (CUDA), transformers

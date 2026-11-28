@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "seq": 1,
+  "ts": 1756771200000,
+  "t": "session.state",
+  "p": {
+    "version": 12,
+    "currentSpeaker": "Marcus",
+    "interviewerCount": 2,
+    "questionStatus": "answering",
+    "activeQuestion": "How would you scale it?"
+  }
+}

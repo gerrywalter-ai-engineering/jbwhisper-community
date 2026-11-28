@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "seq": 1,
+  "ts": 1756771200000,
+  "t": "answer.error",
+  "p": {
+    "version": 2,
+    "variant": "original",
+    "message": "superseded by a newer question"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "seq": 1,
+  "ts": 1756771200000,
+  "t": "snapshot",
+  "p": {
+    "frames": [
+      {
+        "t": "answer.delta",
+        "p": {
+          "version": 1,
+          "variant": "original",
+          "text": "Load shed first."
+        }
+      }
+    ]
+  }
+}

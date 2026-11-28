@@ -1,0 +1,217 @@
+{
+  "schemaVersion": "1.1.0",
+  "fixtureId": "panel_interruption_v1",
+  "fixtureSeed": 20260904,
+  "generator": "cargo test --test vad_phase0 deterministic_baseline_report -- --exact",
+  "currentBackend": "energy_dbfs_hysteresis",
+  "frameMs": 20,
+  "vad": {
+    "speechThresholdCentidbfs": -3800,
+    "silenceThresholdCentidbfs": -4500,
+    "minSpeechMs": 120,
+    "hangoverMs": 420
+  },
+  "sources": [
+    {
+      "source": "system",
+      "frames": 2850,
+      "samples": 912000,
+      "speechFrames": 1446,
+      "droppedSamples": 0,
+      "detectedSpans": [
+        {
+          "startMs": 800,
+          "endMs": 1620
+        },
+        {
+          "startMs": 2080,
+          "endMs": 3920
+        },
+        {
+          "startMs": 4380,
+          "endMs": 8160
+        },
+        {
+          "startMs": 9320,
+          "endMs": 12820
+        },
+        {
+          "startMs": 13800,
+          "endMs": 15200
+        },
+        {
+          "startMs": 15680,
+          "endMs": 16480
+        },
+        {
+          "startMs": 17000,
+          "endMs": 20380
+        },
+        {
+          "startMs": 25720,
+          "endMs": 27000
+        },
+        {
+          "startMs": 27500,
+          "endMs": 30340
+        },
+        {
+          "startMs": 32000,
+          "endMs": 33300
+        },
+        {
+          "startMs": 33480,
+          "endMs": 38920
+        },
+        {
+          "startMs": 52700,
+          "endMs": 55480
+        }
+      ],
+      "groundTruthSpans": [
+        {
+          "startMs": 500,
+          "endMs": 8448
+        },
+        {
+          "startMs": 9000,
+          "endMs": 13115
+        },
+        {
+          "startMs": 13500,
+          "endMs": 20685
+        },
+        {
+          "startMs": 25500,
+          "endMs": 30655
+        },
+        {
+          "startMs": 31500,
+          "endMs": 38745
+        },
+        {
+          "startMs": 52500,
+          "endMs": 55782
+        }
+      ],
+      "missedSpeechMs": 6220,
+      "falseSpeechMs": 140,
+      "onsetErrorMs": [
+        300,
+        320,
+        300,
+        220,
+        500,
+        200
+      ],
+      "endpointErrorMs": [
+        -288,
+        -295,
+        -305,
+        -315,
+        175,
+        -302
+      ],
+      "unmatchedGroundTruthSpans": 0,
+      "unmatchedDetectedSpans": 0
+    },
+    {
+      "source": "microphone",
+      "frames": 2850,
+      "samples": 912000,
+      "speechFrames": 1103,
+      "droppedSamples": 0,
+      "detectedSpans": [
+        {
+          "startMs": 21200,
+          "endMs": 24900
+        },
+        {
+          "startMs": 25040,
+          "endMs": 29700
+        },
+        {
+          "startMs": 35220,
+          "endMs": 35960
+        },
+        {
+          "startMs": 36080,
+          "endMs": 37700
+        },
+        {
+          "startMs": 38440,
+          "endMs": 43240
+        },
+        {
+          "startMs": 45220,
+          "endMs": 46220
+        },
+        {
+          "startMs": 46940,
+          "endMs": 48740
+        },
+        {
+          "startMs": 48920,
+          "endMs": 51560
+        },
+        {
+          "startMs": 54260,
+          "endMs": 55540
+        }
+      ],
+      "groundTruthSpans": [
+        {
+          "startMs": 21000,
+          "endMs": 30120
+        },
+        {
+          "startMs": 35000,
+          "endMs": 43660
+        },
+        {
+          "startMs": 45000,
+          "endMs": 51940
+        },
+        {
+          "startMs": 52620,
+          "endMs": 55902
+        }
+      ],
+      "missedSpeechMs": 5960,
+      "falseSpeechMs": 0,
+      "onsetErrorMs": [
+        200,
+        220,
+        220,
+        1640
+      ],
+      "endpointErrorMs": [
+        -420,
+        -420,
+        -380,
+        -362
+      ],
+      "unmatchedGroundTruthSpans": 0,
+      "unmatchedDetectedSpans": 0
+    }
+  ],
+  "sourceOnlyBehavior": {
+    "sourcesProcessedIndependently": true,
+    "systemLabel": "interviewer",
+    "microphoneLabel": "candidate",
+    "speakerCountWithinSystem": 1,
+    "canDistinguishCandidateFromHostOnMicrophone": false,
+    "echoCountedAsMicrophoneSpeech": true
+  },
+  "remoteLatency": {
+    "speechEventToPartialMs": null,
+    "lastPartialToFinalMs": null,
+    "status": "not_sampled_offline",
+    "reason": "live manager telemetry defines speech-event-to-first-partial and last-partial-to-final; neither is deterministic or capture-callback-to-partial"
+  },
+  "textPanelSmoke": {
+    "test": "smoke_two_interviewers::a_panel_question_is_understood_attributed_and_answered",
+    "status": "ignored_real_inference_test_present",
+    "acousticCoverage": false
+  }
+}

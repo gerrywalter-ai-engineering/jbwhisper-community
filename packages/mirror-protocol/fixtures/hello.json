@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "seq": 1,
+  "ts": 1756771200000,
+  "t": "hello",
+  "p": {
+    "runId": "run-a",
+    "appVersion": "0.1.0",
+    "protocol": 1,
+    "deviceLabel": "Pixel 8",
+    "mirroringAllowed": true,
+    "deniedReason": null
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "seq": 1,
+  "ts": 1756771200000,
+  "t": "answer.done",
+  "p": {
+    "version": 1,
+    "variant": "original",
+    "text": "Load shed first, then rate limit."
+  }
+}

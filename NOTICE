@@ -1,0 +1,14 @@
+JBWhisper Community Edition
+Copyright 2026 Qendryx AI Solutions
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+"JBWhisper", "JobBlynt" and their logos are trademarks of Qendryx AI Solutions.
+The Apache License does not grant permission to use them for a modified product
+in a way that suggests it is made or endorsed by Qendryx AI Solutions
+(Apache-2.0, section 6).
+
+Third-party components keep their own licenses: the Rust crates listed in
+src-tauri/Cargo.lock and the npm packages listed in package-lock.json. The live
+avatar worker (tools/live-avatar-worker) downloads MuseTalk and its models on
+your own Kaggle GPU at run time; they are not redistributed here.

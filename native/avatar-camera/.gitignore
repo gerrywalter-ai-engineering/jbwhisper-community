@@ -1,0 +1,8 @@
+packages/
+src/x64/
+src/*.user
+src/*/x64/
+*.obj
+*.pch
+*.ipdb
+*.iobj

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "JBWhisper Community",
+  "version": "0.1.0",
+  "identifier": "com.jobblynt.jbwhisper.community",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "JBWhisper Community Edition",
+        "width": 1180,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 620,
+        "resizable": true,
+        "center": true,
+        "decorations": true,
+        "theme": "Dark"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: asset: http://asset.localhost; connect-src 'self' ipc: http://ipc.localhost wss://api.simli.ai ws://127.0.0.1:* ws://localhost:* wss://*.trycloudflare.com; frame-src 'none'; object-src 'none'"
+    },
+    "withGlobalTauri": false
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "msi",
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "copyright": "JobBlynt",
+    "category": "Productivity",
+    "shortDescription": "Interview copilot by JobBlynt",
+    "longDescription": "JBWhisper by JobBlynt, a Windows interview copilot: realtime transcription, agentic retrieval over a local Obsidian vault, and streaming frontier-model answers on a transparent overlay.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English"
+        ],
+        "displayLanguageSelector": false
+      },
+      "wix": {
+        "language": [
+          "en-US"
+        ]
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      }
+    },
+    "createUpdaterArtifacts": false,
+    "publisher": "JobBlynt",
+    "resources": {
+      "resources/avatar-camera/": "avatar-camera/"
+    }
+  }
+}

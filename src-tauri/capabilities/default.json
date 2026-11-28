@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Baseline capability set. The renderer may drive its own window, call the application's own IPC commands, and open a native file picker. It is deliberately granted no filesystem, shell, or HTTP permissions \u2014 reading the file a picker returned happens in Rust, behind the vault sandbox.",
+  "windows": [
+    "main",
+    "ticker",
+    "answer",
+    "avatar"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-set-position",
+    "core:window:allow-set-size",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-close",
+    "core:event:default",
+    "dialog:allow-open"
+  ]
+}

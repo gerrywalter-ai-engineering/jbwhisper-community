@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://secondbrain.local/schemas/vad-expected-transcript-v1.json",
+  "title": "Expected source-aware transcript",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "schemaVersion", "fixtureId", "segments", "echoes"],
+  "properties": {
+    "$schema": {"const": "expected_transcript.schema.json"},
+    "schemaVersion": {"const": "1.0.0"},
+    "fixtureId": {"type": "string", "minLength": 1},
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/segment"}
+    },
+    "echoes": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/echo"}
+    }
+  },
+  "$defs": {
+    "segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "speaker", "role", "startMs", "endMs", "text", "overlapGroup", "kind"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "source": {"enum": ["system", "microphone", "aux", "synthetic"]},
+        "speaker": {"type": "string", "minLength": 1},
+        "role": {"enum": ["candidate", "interviewer", "host", "unknown"]},
+        "startMs": {"type": "integer", "minimum": 0},
+        "endMs": {"type": "integer", "minimum": 1},
+        "text": {"type": "string", "minLength": 1},
+        "overlapGroup": {"type": ["integer", "null"], "minimum": 1},
+        "kind": {"enum": ["statement", "handoff", "question", "answer", "interruption", "backchannel", "host_turn"]}
+      }
+    },
+    "echo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "canonicalSegment", "source", "startMs", "endMs", "expectedDisposition"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "canonicalSegment": {"type": "string", "minLength": 1},
+        "source": {"enum": ["system", "microphone", "aux", "synthetic"]},
+        "startMs": {"type": "integer", "minimum": 0},
+        "endMs": {"type": "integer", "minimum": 1},
+        "expectedDisposition": {"const": "duplicate"}
+      }
+    }
+  }
+}

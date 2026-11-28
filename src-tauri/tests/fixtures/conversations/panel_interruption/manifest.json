@@ -1,0 +1,143 @@
+{
+  "$schema": "manifest.schema.json",
+  "schemaVersion": "1.0.0",
+  "fixtureId": "panel_interruption_v1",
+  "seed": 20260904,
+  "sampleRate": 16000,
+  "durationMs": 57000,
+  "clock": "accelerated",
+  "speakers": [
+    {
+      "id": "priya",
+      "displayName": "Priya",
+      "role": "interviewer",
+      "input": "interviewer_priya.wav",
+      "sha256": "90d494e123c9c7f0716cc90426ffe836efe0429fa6032991b9f53ea8b93111ce"
+    },
+    {
+      "id": "tom",
+      "displayName": "Tom",
+      "role": "interviewer",
+      "input": "interviewer_tom.wav",
+      "sha256": "93f9ebc92b6e6a5efca1d4ffcc2ed6ebd074a87c22257211d7f54166fe02aae2"
+    },
+    {
+      "id": "candidate",
+      "displayName": "Candidate",
+      "role": "candidate",
+      "input": "candidate.wav",
+      "sha256": "774d53c39ebc1fcde5d9a5d165027abe415d71ed9ab6876685d9e51a51e2090d"
+    },
+    {
+      "id": "host",
+      "displayName": "Host",
+      "role": "host",
+      "input": "host.wav",
+      "sha256": "83cdfbb1652db1335ad011feda57391e9842ce92c2d30ce2e666f45a2d2bd9fd"
+    }
+  ],
+  "events": [
+    {
+      "id": "priya_welcome",
+      "speaker": "priya",
+      "source": "system",
+      "startMs": 500,
+      "endMs": 8448,
+      "text": "Welcome. I'm Priya, the recruiter. I will begin, then Tom will lead the architecture questions.",
+      "labels": ["introduction"]
+    },
+    {
+      "id": "priya_handoff",
+      "speaker": "priya",
+      "source": "system",
+      "startMs": 9000,
+      "endMs": 13115,
+      "text": "Tom, please take over for the architecture section.",
+      "labels": ["handoff"]
+    },
+    {
+      "id": "tom_question",
+      "speaker": "tom",
+      "source": "system",
+      "startMs": 13500,
+      "endMs": 20685,
+      "text": "Thanks, Priya. I'm Tom. How did you isolate the latency regression in your retrieval pipeline?",
+      "labels": ["handoff_received", "question"]
+    },
+    {
+      "id": "candidate_answer",
+      "speaker": "candidate",
+      "source": "microphone",
+      "startMs": 21000,
+      "endMs": 30120,
+      "text": "I split the request into retrieval and generation spans, then compared the p ninety-five latency before and after the index change.",
+      "labels": ["answer"]
+    },
+    {
+      "id": "tom_interrupts_candidate",
+      "speaker": "tom",
+      "source": "system",
+      "startMs": 25500,
+      "endMs": 30655,
+      "text": "Sorry to interrupt. Was that measured at p ninety-five or p ninety-nine?",
+      "labels": ["interruption", "question"],
+      "interrupts": "candidate_answer"
+    },
+    {
+      "id": "tom_followup",
+      "speaker": "tom",
+      "source": "system",
+      "startMs": 31500,
+      "endMs": 38745,
+      "text": "Before you continue, did the trace separate retrieval time from generation time in the same request?",
+      "labels": ["question"]
+    },
+    {
+      "id": "candidate_interrupts_tom",
+      "speaker": "candidate",
+      "source": "microphone",
+      "startMs": 35000,
+      "endMs": 43660,
+      "text": "Yes, and I can answer that now. The trace used separate clocks and the retrieval spike explained most of the regression.",
+      "labels": ["interruption", "answer"],
+      "interrupts": "tom_followup"
+    },
+    {
+      "id": "priya_backchannel",
+      "speaker": "priya",
+      "source": "system",
+      "startMs": 38000,
+      "endMs": 38600,
+      "text": "Right.",
+      "labels": ["backchannel"]
+    },
+    {
+      "id": "host_timecheck",
+      "speaker": "host",
+      "source": "microphone",
+      "startMs": 45000,
+      "endMs": 51940,
+      "text": "I'm the host. We have ten minutes left, so please move to the final question.",
+      "labels": ["host_turn"]
+    },
+    {
+      "id": "tom_confirmation",
+      "speaker": "tom",
+      "source": "system",
+      "startMs": 52500,
+      "endMs": 55782,
+      "text": "That distinction is exactly what I wanted to confirm.",
+      "labels": ["statement"]
+    }
+  ],
+  "echoes": [
+    {
+      "id": "tom_confirmation_mic_echo",
+      "event": "tom_confirmation",
+      "source": "microphone",
+      "startMs": 52620,
+      "endMs": 55902,
+      "gainDb": -18.0
+    }
+  ]
+}
