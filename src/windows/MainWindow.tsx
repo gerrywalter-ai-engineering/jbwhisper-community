@@ -132,6 +132,7 @@ export function MainWindow(): JSX.Element {
     if (COMMUNITY && message && message.includes('comes with JBWhisper Pro')) return;
     setActionErrorRaw(message);
   }, []);
+
   const [savedReport, setSavedReport] = useState<string | null>(null);
 
   const saveReport = useCallback(() => {
@@ -167,6 +168,13 @@ export function MainWindow(): JSX.Element {
   // must be looking at the same session, and a panel behind a tab cannot own
   // state the strip above the tabs depends on.
   const session = useSession(setActionError);
+  // Community Edition: keeping an interview in the Second Brain is a Pro
+  // feature, so a finished interview is simply closed.
+  const finished = session.finished;
+  const dismissFinished = session.dismissFinished;
+  useEffect(() => {
+    if (COMMUNITY && finished) dismissFinished();
+  }, [finished, dismissFinished]);
   // Every stage up, rather than a start that was merely requested: a start that
   // failed halfway must leave the window where somebody can see why.
   const dissolving = useStepAside(session.running);
@@ -417,7 +425,7 @@ export function MainWindow(): JSX.Element {
 
       {/* The one moment somebody is thinking about the interview they just
           had. Above the tabs, because it must not be hidden behind one. */}
-      {session.finished ? (
+      {session.finished && !COMMUNITY ? (
         <KeepSessionDialog
           session={session.finished}
           onDone={session.dismissFinished}
