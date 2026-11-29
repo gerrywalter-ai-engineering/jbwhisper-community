@@ -279,3 +279,21 @@ html[data-window='avatar'] body {
   outline: 2px solid var(--enhance);
   outline-offset: 2px;
 }
+
+/* Community Edition: the step-by-step avatar guide fills the video frame. */
+.avatar-guide {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 12px 14px;
+  background: #10151c;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.avatar-guide::-webkit-scrollbar {
+  display: none;
+}
+.avatar-guide .note {
+  color: #a9b4c2;
+}

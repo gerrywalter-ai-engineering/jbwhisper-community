@@ -18,9 +18,12 @@ OpenAI or OpenRouter on **your own API key**: no account, no subscription.
 | --- | :---: | :---: |
 | Interview Practice: you answer on the microphone, the answer is written on screen | ✅ | ✅ |
 | Interview Practice: Agent 02 answers out loud (GPT-Live) | ✅ your OpenAI key | ✅ |
-| Agent 02 with live avatar (MuseTalk) | ✅ on **your own Kaggle GPU** | ✅ incl. own cloud GPU |
-| Second Brain (your Obsidian vault grounds the answers) | ✅ | ✅ |
+| Agent 02 with live avatar: **your own face**, trained from a 1-minute video | ✅ on **your own free Kaggle GPU** | ✅ incl. own cloud GPU |
 | Your own OpenAI / OpenRouter key | ✅ required | optional (AI included) |
+| Answer voice | Neutral | ✅ all voices (My Voice, Executive, Technical) |
+| Second Brain (your Obsidian vault grounds the answers) | Greyed out | ✅ |
+| Local runtimes (Ollama, LM Studio, Lizard) | Greyed out | ✅ |
+| Avatar extras: lip-sync enhancement, system camera, own voice | Greyed out | ✅ |
 | Training, drills, calibration, the GPT-Live interviewer | Greyed out | ✅ |
 | Restricted Live and Verified AI Live interviews | Greyed out | ✅ |
 | Phone Connection (mirror to your phone) | Greyed out | ✅ |
@@ -55,16 +58,29 @@ Windows 10/11 x64 only. WebView2 is installed by the setup if missing.
    - **Microphone, you answer:** JBWhisper writes a suggested answer on screen
      while you answer out loud.
    - **Agent 02 answers:** Agent 02 answers each question out loud.
-   - **Agent 02 answers with live avatar:** unlocked once you add your Kaggle
-     token (below).
+   - **Agent 02 answers with live avatar:** unlocked once your avatar
+     is set up (below).
 
-### Live avatar on your own Kaggle GPU (optional)
+### Your live avatar on your own Kaggle GPU (optional)
 
-1. On kaggle.com: **Settings → API → Generate New Token**.
-2. In JBWhisper: **Live Avatar → Your Kaggle API token**, paste it, **Save token**.
-3. The token is kept in Windows Credential Manager. JBWhisper starts a **private**
-   notebook in your Kaggle account (about 30 free GPU hours a week) and connects
-   to it. See [tools/live-avatar-worker/kaggle/README.md](tools/live-avatar-worker/kaggle/README.md).
+On the first start the avatar window opens with a step-by-step guide. **Nothing
+has to be installed on your PC** — no Python, no Kaggle tools, no MuseTalk:
+
+1. Create a free Kaggle account and verify your phone (Kaggle gives free GPUs,
+   about 30 hours a week, to verified accounts).
+2. Paste your Kaggle API token (kaggle.com → Settings → API → Generate New Token).
+   It is kept in Windows Credential Manager.
+3. Record a 1-minute video of yourself (face the camera, even light, mouth relaxed)
+   and choose it.
+4. JBWhisper uploads it to your **private** Kaggle dataset; a private notebook
+   installs MuseTalk and its models on a free GPU and trains your avatar
+   (about 25–30 minutes the first time, plus any wait for a free GPU at Kaggle).
+5. Done. The prepared avatar is saved on your PC
+   (`%APPDATA%\JBWhisper\Community\data\avatar\kaggle`) and uploaded instead of the
+   video from then on, so later starts take only a few minutes.
+
+To save your free GPU hours, JBWhisper ends the Kaggle run when it closes and
+after 15 minutes without an interview; one click starts it again.
 
 ## Build from source
 

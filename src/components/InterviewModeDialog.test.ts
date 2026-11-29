@@ -14,7 +14,7 @@ describe('who answers', () => {
     expect(answererFor('practice', 'classic')).toBe('classic');
   });
 
-  it('answers the avatar choice with Agent 02, marked experimental, in Practice only', () => {
+  it('answers the avatar choice with Agent 02, in Practice only (no longer experimental in Community)', () => {
     expect(answererFor('practice', 'agent02_avatar')).toBe('agent02');
     expect(avatarFor('practice', 'agent02_avatar')).toBe(true);
     expect(avatarFor('practice', 'agent02')).toBe(false);
@@ -22,9 +22,7 @@ describe('who answers', () => {
       expect(answererFor(mode, 'agent02_avatar')).toBe('classic');
       expect(avatarFor(mode, 'agent02_avatar')).toBe(false);
     }
-    expect(PRACTICE_ANSWERERS.find((option) => option.id === 'agent02_avatar')?.experimental).toBe(
-      true,
-    );
+    expect(PRACTICE_ANSWERERS.find((option) => option.id === 'agent02_avatar')?.experimental).toBe(false);
   });
 
   it('keeps every other mode on the classic way: system audio is only the interviewer', () => {

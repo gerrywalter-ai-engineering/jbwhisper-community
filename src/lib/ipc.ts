@@ -316,7 +316,7 @@ export const api = {
   openInstallPage: (provider: Provider) => call<void>('open_install_page', { provider }),
   entitlementsStatus: () => call<EntitlementsStatus>('entitlements_status'),
   entitlementsRefresh: () => call<EntitlementsStatus>('entitlements_refresh'),
-  openJobblynt: (target: 'plans' | 'pro' | 'account' | 'docs') => call<void>('open_jobblynt', { target }),
+  openJobblynt: (target: 'plans' | 'pro' | 'account' | 'docs' | 'kaggle-signup' | 'kaggle-phone' | 'kaggle-token' | 'camera-app') => call<void>('open_jobblynt', { target }),
   /** Point one role at a provider and model. Refused when not entitled. */
   setRoleRoute: (role: ModelRole, provider: Provider, model: string) =>
     call<AppConfig>('set_role_route', { role, provider, model }),

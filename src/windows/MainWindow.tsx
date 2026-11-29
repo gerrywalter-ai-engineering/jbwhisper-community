@@ -91,7 +91,7 @@ const SECTIONS: readonly TabDefinition[] = [
   { id: 'live', label: 'Live' },
   { id: 'you', label: 'Your setup' },
   { id: 'training', label: 'Training', badge: COMMUNITY ? 'Pro' : undefined },
-  { id: 'brain', label: 'Second Brain' },
+  { id: 'brain', label: 'Second Brain', badge: COMMUNITY ? 'Pro' : undefined },
   { id: 'devices', label: 'Devices' },
   { id: 'mirror', label: 'Phone', badge: COMMUNITY ? 'Pro' : undefined },
   { id: 'avatar', label: 'Live Avatar' },
@@ -124,7 +124,14 @@ export function MainWindow(): JSX.Element {
   const trainingMetrics = useAsync(api.trainingMetrics);
 
   const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionErrorRaw] = useState<string | null>(null);
+  // Community Edition: a Pro feature refused in the background (a screen that
+  // asked for training or vault data on load) is not an error to show; every
+  // Pro feature already says so where it would be.
+  const setActionError = useCallback((message: string | null) => {
+    if (COMMUNITY && message && message.includes('comes with JBWhisper Pro')) return;
+    setActionErrorRaw(message);
+  }, []);
   const [savedReport, setSavedReport] = useState<string | null>(null);
 
   const saveReport = useCallback(() => {
@@ -498,7 +505,7 @@ export function MainWindow(): JSX.Element {
         ) : null}
 
         <TabPanel id="avatar" active={tab}>
-        <Card title="Live Avatar (experimental)" state={config} wide>
+        <Card title={COMMUNITY ? "Live Avatar" : "Live Avatar (experimental)"} state={config} wide>
           <AvatarPreferences onError={setActionError} />
         </Card>
         </TabPanel>
@@ -555,6 +562,13 @@ export function MainWindow(): JSX.Element {
         </TabPanel>
 
         <TabPanel id="brain" active={tab}>
+        {COMMUNITY ? (
+          <ProLock
+            feature="Second Brain"
+            detail="Ground every answer in your own Obsidian vault, CV and documents: search, import and add to your notes."
+          />
+        ) : (
+          <>
         <Card title="Second Brain" state={config} wide>
           <VaultPanel onError={setActionError} />
         </Card>
@@ -562,6 +576,8 @@ export function MainWindow(): JSX.Element {
         <Card title="Add to the Second Brain" state={config} wide>
           <IngestPanel onError={setActionError} />
         </Card>
+          </>
+        )}
         </TabPanel>
 
         <TabPanel id="devices" active={tab}>
@@ -653,6 +669,12 @@ export function MainWindow(): JSX.Element {
 
         <TabPanel id="models" active={tab}>
         <Card title="Local models" state={config} wide>
+          {COMMUNITY ? (
+            <ProLock
+              feature="Local runtimes"
+              detail="Run the answers on Ollama, LM Studio or Lizard on your own PC instead of a cloud provider."
+            />
+          ) : (
           <LocalModelsPanel
             config={config.data}
             assignments={assignments.data}
@@ -662,6 +684,7 @@ export function MainWindow(): JSX.Element {
             }}
             onError={setActionError}
           />
+          )}
         </Card>
 
         <Card title="Quality profile" state={config}>
@@ -717,10 +740,14 @@ export function MainWindow(): JSX.Element {
 
         <Card title="Providers" state={health}>
           <p className="note">
-            Keys are read by Rust from <code>.env</code> and never cross into this window.
+            {COMMUNITY
+              ? 'Your keys stay in Windows Credential Manager and never cross into this window. Local runtimes come with JBWhisper Pro.'
+              : <>Keys are read by Rust from <code>.env</code> and never cross into this window.</>}
           </p>
           <ul className="providers">
-            {(health.data?.providers ?? []).map((provider) => (
+            {(health.data?.providers ?? [])
+              .filter((provider) => !COMMUNITY || provider.provider === 'openai' || provider.provider === 'openrouter')
+              .map((provider) => (
               <li key={provider.provider} className="provider">
                 <span
                   className={`dot ${provider.configured ? 'dot--ok' : 'dot--off'}`}
@@ -728,7 +755,7 @@ export function MainWindow(): JSX.Element {
                 />
                 <span className="provider__name">{providerLabel(provider.provider)}</span>
                 <span className="provider__detail">
-                  {provider.configured ? provider.baseUrl : `set ${provider.envVar}`}
+                  {provider.configured ? provider.baseUrl : COMMUNITY ? 'add your key under Your setup' : `set ${provider.envVar}`}
                 </span>
               </li>
             ))}

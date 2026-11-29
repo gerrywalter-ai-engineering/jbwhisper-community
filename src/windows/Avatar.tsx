@@ -16,6 +16,10 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type JSX, type MouseEvent } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+
+import { AvatarVideoSetup } from '../components/AvatarVideoSetup';
+import { COMMUNITY, communityApi } from '../lib/edition';
 import { emit, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
@@ -119,6 +123,24 @@ export function Avatar(): JSX.Element {
   const [generation, setGeneration] = useState(0);
   const [muted, setMuted] = useState(false);
   const [worker, setWorker] = useState<WorkerStatus | null>(null);
+  // Community Edition: until the avatar is trained, this window is its guide.
+  const [needsSetup, setNeedsSetup] = useState(COMMUNITY);
+  useEffect(() => {
+    if (!COMMUNITY) return undefined;
+    const check = (): void => {
+      void Promise.all([
+        communityApi.status(),
+        invoke<{ hasVideo: boolean; prepared: boolean; onKaggle: string }>('avatar_setup'),
+      ])
+        .then(([community, setup]) =>
+          setNeedsSetup(!community.kaggleReady || !(setup.prepared || setup.onKaggle === 'prepared')),
+        )
+        .catch(() => undefined);
+    };
+    check();
+    const timer = window.setInterval(check, 10000);
+    return () => window.clearInterval(timer);
+  }, []);
   // A reconnect asked for (the button, or a dropped worker connection), as
   // opposed to settings that were only announced again.
   const [reconnects, setReconnects] = useState(0);
@@ -492,7 +514,7 @@ export function Avatar(): JSX.Element {
     >
       <header className="avatar-head">
         <strong>Live Avatar</strong>
-        <span className="avatar-badge">Experimental</span>
+        {!COMMUNITY && <span className="avatar-badge">Experimental</span>}
         {link && (
           <span className={`avatar-link avatar-link-${link}`} title={linkDetail ?? 'Worker connected'}>
             <i aria-hidden="true" />
@@ -503,9 +525,12 @@ export function Avatar(): JSX.Element {
           <button
             type="button"
             className={`avatar-enhance avatar-enhance-${level}`}
-            aria-pressed={enhance.on}
+            aria-pressed={enhance.on && !COMMUNITY}
+            disabled={COMMUNITY}
             title={
-              enhance.on
+              COMMUNITY
+                ? 'Lip-sync enhancement comes with JBWhisper Pro.'
+                : enhance.on
                 ? `Lip-sync enhancement (experimental): ${describeEnhance(enhanceState)}${
                     enhanceState?.reason ? ` - ${enhanceState.reason}` : ''
                   }. Click to switch off.`
@@ -516,7 +541,7 @@ export function Avatar(): JSX.Element {
             Enhance
           </button>
         )}
-        {provider === 'musetalk' && (
+        {provider === 'musetalk' && !COMMUNITY && (
           <button
             type="button"
             className={`avatar-voice${ownVoice && !kaggle ? ' avatar-voice-on' : ''}`}
@@ -564,7 +589,12 @@ export function Avatar(): JSX.Element {
         <video ref={videoRef} autoPlay playsInline muted hidden />
         <canvas ref={simliRef} width={512} height={512} hidden={provider !== 'simli'} />
         <img ref={frameRef} alt="" hidden={provider !== 'musetalk'} />
-        {link && link !== 'connected' && (
+        {COMMUNITY && needsSetup && worker?.phase !== 'ready' && (
+          <div className="avatar-guide">
+            <AvatarVideoSetup compact />
+          </div>
+        )}
+        {link && link !== 'connected' && !(COMMUNITY && needsSetup && worker?.phase !== 'ready') && (
           <div className={`avatar-waiting avatar-link-${link}`} role="status">
             <i aria-hidden="true" />
             <strong>{link === 'offline' ? 'Worker offline' : 'Connecting to your avatar'}</strong>

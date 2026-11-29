@@ -4997,3 +4997,29 @@ legend {
 .ent-lock--pro { opacity: 0.85; }
 .kaggle-token .row { display: flex; gap: 8px; align-items: center; }
 .kaggle-token input { flex: 1; min-width: 0; }
+
+/* --- Community Edition: the avatar guide (Live Avatar tab and avatar window) --- */
+.avs h3 { margin: 0 0 4px; font-size: 1.05em; }
+.avs-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.avs-step { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; }
+.avs-step p { margin: 4px 0; }
+.avs-num {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 700; font-size: 12px; border: 2px solid currentColor; opacity: 0.55;
+}
+.avs-step--now .avs-num { background: #ff7a59; border-color: #ff7a59; color: #fff; opacity: 1; }
+.avs-step--done .avs-num { background: #30a46c; border-color: #30a46c; color: #fff; opacity: 1; }
+.avs-step--later { opacity: 0.55; }
+.avs-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.avs-row { display: flex; gap: 8px; margin-top: 6px; }
+.avs-row input { flex: 1; min-width: 0; }
+.avs-tips { margin: 4px 0; padding-left: 18px; }
+.avs-progress { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.avs-progress i {
+  width: 10px; height: 10px; border-radius: 50%; background: #f5a524; flex: none;
+  animation: avs-pulse 1.2s ease-in-out infinite;
+}
+.avs-progress--failed i { background: #e5484d; animation: none; }
+.avs-error { color: #e5484d; font-weight: 600; }
+.fieldset--locked { opacity: 0.5; }
+@keyframes avs-pulse { 50% { opacity: 0.3; } }

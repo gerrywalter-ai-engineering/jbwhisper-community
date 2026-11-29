@@ -1,6 +1,6 @@
 [package]
 name = "sb-interviewer"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 # `Option::is_none_or`, used throughout the revision and cache guards, is stable
 # since 1.82. The declaration said 1.77 while the code already required 1.82.

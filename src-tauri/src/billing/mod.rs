@@ -443,6 +443,10 @@ impl Billing {
     /// the rest of this module follows: an install with no billing service
     /// behaves exactly as it did before billing existed.
     pub async fn permits_provider(&self, provider: crate::config::Provider) -> bool {
+        // Community Edition: local runtimes come with JBWhisper Pro.
+        if crate::edition::COMMUNITY && provider.is_local() {
+            return false;
+        }
         if !provider.requires_lifetime() || !self.is_enabled() {
             return true;
         }

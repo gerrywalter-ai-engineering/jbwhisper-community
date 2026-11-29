@@ -1,4 +1,11 @@
-//! Experimental: JBWhisper starts the MuseTalk worker on Kaggle by itself.
+//! JBWhisper starts the MuseTalk worker on Kaggle by itself.
+//!
+//! Community Edition: everything is automatic and needs nothing installed on
+//! the PC. The person picks a short video of themselves once; JBWhisper
+//! uploads it as their private Kaggle dataset, the notebook installs MuseTalk
+//! and its models and prepares the avatar, and after that run JBWhisper keeps
+//! the prepared avatar on this PC (`avatar/kaggle/`) and uploads it instead of
+//! the video, so later runs skip the preparation.
 //!
 //! When the Live Avatar is MuseTalk on Kaggle, JBWhisper does at launch what
 //! `tools/live-avatar-worker/kaggle/start.py --no-upload` does by hand: it
@@ -41,10 +48,12 @@ const IDLE_MINUTES: u32 = 3;
 /// Kaggle ends a GPU session after 12 hours; the worker stops itself just
 /// before, so a live meeting is never cut by JBWhisper (was 2 hours).
 const MAX_MINUTES: u32 = 11 * 60 + 40;
+/// Community Edition: a ready worker no interview uses is ended after this.
+const COMMUNITY_IDLE: Duration = Duration::from_secs(15 * 60);
 
 /// The worker code travels inside the notebook (a few kB), exactly as
 /// `start.py` packs it, so a code change needs no dataset upload.
-const CODE: [(&str, &str); 7] = [
+const CODE: [(&str, &str); 8] = [
     (
         "server.py",
         include_str!("../../../tools/live-avatar-worker/server.py"),
@@ -73,6 +82,10 @@ const CODE: [(&str, &str); 7] = [
     (
         "prepare_avatar.py",
         include_str!("../../../tools/live-avatar-worker/kaggle/prepare_avatar.py"),
+    ),
+    (
+        "pack_avatar.py",
+        include_str!("../../../tools/live-avatar-worker/kaggle/pack_avatar.py"),
     ),
 ];
 const KERNEL: &str = include_str!("../../../tools/live-avatar-worker/kaggle/kernel.py");
@@ -318,9 +331,13 @@ fn has_ended(status: &str) -> bool {
 }
 
 /// The notebook text: run settings and worker code first, then kernel.py.
-fn notebook(avatar_id: &str, relay: &str, stop: &str) -> String {
+fn notebook(avatar_id: &str, relay: &str, stop: &str, run_id: Option<&str>) -> String {
     let quote = |value: &str| serde_json::to_string(value).unwrap_or_default();
     let mut text = String::from("import os\n");
+    // A kit uploaded just now: the notebook checks Kaggle mounted that version.
+    if let Some(run_id) = run_id {
+        text.push_str(&format!("os.environ[\"JBW_RUN_ID\"] = {}\n", quote(run_id)));
+    }
     for (key, value) in [
         ("JBW_AVATAR_ID", avatar_id.to_owned()),
         ("JBW_IDLE_MINUTES", IDLE_MINUTES.to_string()),
@@ -497,14 +514,21 @@ async fn run(app: &AppHandle) -> Result<()> {
             // Whatever address is left over belongs to a run that is gone.
             let _ = std::fs::remove_file(&url_file);
             super::announce_settings(app).await;
+            // Community Edition: the avatar kit is JBWhisper's own job (video
+            // first, the prepared avatar from then on).
+            let (user, _) = kernel.split_once('/').unwrap_or_default();
+            let run_id = if crate::edition::COMMUNITY {
+                community_kit(app, &kaggle, user, &kernel, &settings.musetalk_avatar_id).await?
+            } else {
+                None
+            };
             let relay = new_relay();
             let stop = random_hex();
             set(app, Phase::Starting, "Starting a free T4 GPU on Kaggle…");
-            let (user, _) = kernel.split_once('/').unwrap_or_default();
             let request = serde_json::json!({
                 "slug": kernel,
                 "newTitle": KERNEL_SLUG,
-                "text": notebook(&settings.musetalk_avatar_id, &relay, &stop),
+                "text": notebook(&settings.musetalk_avatar_id, &relay, &stop, run_id.as_deref()),
                 "language": "python",
                 "kernelType": "script",
                 "isPrivate": true,
@@ -576,13 +600,38 @@ async fn run(app: &AppHandle) -> Result<()> {
     let mut seen = std::collections::HashSet::new();
     let mut ready = false;
     let mut last_status = std::time::Instant::now() - Duration::from_secs(60);
+    // Community Edition: free GPU hours are the person's own, and an open
+    // avatar window keeps the worker in use. Once ready, a worker no interview
+    // has used for this long is ended (one click starts it again).
+    let mut last_used = std::time::Instant::now();
     loop {
+        if crate::edition::COMMUNITY && ready {
+            let state = app.state::<AppState>();
+            if state.conversation.is_running().await {
+                last_used = std::time::Instant::now();
+            } else if last_used.elapsed() >= COMMUNITY_IDLE {
+                tracing::info!(target: "live", "no interview for 15 minutes: stopping the Kaggle worker");
+                stop_worker(&state.paths.data_dir).await;
+                spawn_stop_helper(&state.paths.data_dir);
+                super::announce_settings(app).await;
+                set(
+                    app,
+                    Phase::Off,
+                    "Stopped after 15 minutes without an interview, to save your free Kaggle GPU hours – Start to run it again",
+                );
+                return Ok(());
+            }
+        }
         if !wanted(app).await {
             set(app, Phase::Off, "Live Avatar is not MuseTalk on Kaggle");
             return Ok(());
         }
         for line in relay_lines(&http, &relay, &mut since, &mut seen).await {
             if let Some(url) = worker_url(&line) {
+                if !ready {
+                    // The idle clock starts when the worker is ready, not when the run began.
+                    last_used = std::time::Instant::now();
+                }
                 ready = true;
                 set(app, Phase::Ready, "Kaggle worker ready – connecting");
                 // Only a new address reconnects the window: a reconnect drops
@@ -913,6 +962,450 @@ pub fn stop_on_exit(app: &AppHandle) {
     spawn_stop_helper(&data);
 }
 
+// ------------------------------------------------------------------------------- the avatar kit (Community)
+
+/// Where the person's avatar lives on this PC.
+const KIT_DIR: &str = "avatar/kaggle";
+/// What the kit dataset on Kaggle holds right now.
+const KIT_STATE: &str = "avatar/kaggle/kit.json";
+/// The longest video JBWhisper uploads (a minute of 1080p is ~100–200 MB).
+const MAX_VIDEO_BYTES: u64 = 400 * 1024 * 1024;
+const VIDEO_TYPES: [&str; 4] = ["mp4", "mov", "webm", "mkv"];
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct KitState {
+    /// `video` (prepared on the next run) or `prepared`; empty: nothing uploaded.
+    #[serde(default)]
+    content: String,
+    #[serde(default)]
+    avatar_id: String,
+}
+
+fn kit_state(data: &std::path::Path) -> KitState {
+    std::fs::read_to_string(data.join(KIT_STATE))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn save_kit_state(data: &std::path::Path, state: &KitState) {
+    let path = data.join(KIT_STATE);
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(path, serde_json::to_string(state).unwrap_or_default());
+}
+
+fn prepared_file(data: &std::path::Path, avatar_id: &str) -> std::path::PathBuf {
+    data.join(KIT_DIR).join(format!("avatar_{avatar_id}.tar"))
+}
+
+/// The person's own video, kept on this PC once chosen.
+fn source_video(data: &std::path::Path) -> Option<std::path::PathBuf> {
+    VIDEO_TYPES
+        .iter()
+        .map(|ext| data.join(KIT_DIR).join(format!("source.{ext}")))
+        .find(|path| path.exists())
+}
+
+impl Kaggle {
+    /// Upload one file and return its blob token for a dataset.
+    async fn upload_blob(&self, name: &str, bytes: Vec<u8>) -> Result<String> {
+        let length = bytes.len();
+        let started = self
+            .call(
+                "blobs.BlobApiService",
+                "StartBlobUpload",
+                serde_json::json!({
+                    "type": "DATASET",
+                    "name": name,
+                    "contentLength": length,
+                    "lastModifiedEpochSeconds": std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or_default(),
+                }),
+            )
+            .await?;
+        let token = started
+            .get("token")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let url = started
+            .get("createUrl")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        if token.is_empty() || url.is_empty() {
+            return Err(AppError::validation("Kaggle did not accept the upload"));
+        }
+        let upload = reqwest::Client::builder()
+            .timeout(Duration::from_secs(60 * 30))
+            .build()
+            .map_err(|error| AppError::internal(format!("http client: {error}")))?;
+        let response = upload
+            .put(&url)
+            .header("Content-Length", length.to_string())
+            .header(
+                "Content-Range",
+                format!("bytes 0-{}/{length}", length.saturating_sub(1)),
+            )
+            .body(bytes)
+            .send()
+            .await
+            .map_err(|error| {
+                AppError::validation(format!("the upload to Kaggle failed: {error}"))
+            })?;
+        if !response.status().is_success() {
+            return Err(AppError::validation(format!(
+                "the upload to Kaggle failed: {}",
+                response.status()
+            )));
+        }
+        Ok(token)
+    }
+
+    /// Replace the private kit dataset's content with these files, and wait
+    /// until Kaggle can mount the new version.
+    async fn publish_kit(
+        &self,
+        app: &AppHandle,
+        user: &str,
+        files: Vec<(String, Vec<u8>)>,
+    ) -> Result<()> {
+        let mut tokens = Vec::new();
+        for (name, bytes) in files {
+            tokens.push(serde_json::json!({ "token": self.upload_blob(&name, bytes).await? }));
+        }
+        let refused = |answer: &serde_json::Value| {
+            answer
+                .get("error")
+                .and_then(serde_json::Value::as_str)
+                .filter(|e| !e.is_empty())
+                .map(str::to_owned)
+        };
+        let version = self
+            .call(
+                "datasets.DatasetApiService",
+                "CreateDatasetVersion",
+                serde_json::json!({
+                    "ownerSlug": user,
+                    "datasetSlug": KIT_SLUG,
+                    "body": { "versionNotes": "JBWhisper avatar kit", "deleteOldVersions": true, "files": tokens },
+                }),
+            )
+            .await;
+        let created_new = match &version {
+            Ok(answer) => refused(answer).is_some(),
+            Err(_) => true,
+        };
+        if created_new {
+            let answer = self
+                .call(
+                    "datasets.DatasetApiService",
+                    "CreateDataset",
+                    serde_json::json!({
+                        "ownerSlug": user,
+                        "slug": KIT_SLUG,
+                        "title": KIT_SLUG,
+                        "licenseName": "unknown",
+                        "isPrivate": true,
+                        "files": tokens,
+                    }),
+                )
+                .await?;
+            if let Some(error) = refused(&answer) {
+                return Err(AppError::validation(format!(
+                    "Kaggle did not save the avatar kit: {error}"
+                )));
+            }
+        }
+        set(
+            app,
+            Phase::Starting,
+            "Kaggle is processing your avatar kit…",
+        );
+        for _ in 0..120 {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            let status = self
+                .call(
+                    "datasets.DatasetApiService",
+                    "GetDatasetStatus",
+                    serde_json::json!({ "ownerSlug": user, "datasetSlug": KIT_SLUG }),
+                )
+                .await
+                .ok()
+                .and_then(|answer| {
+                    answer
+                        .get("status")
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_owned)
+                })
+                .unwrap_or_default()
+                .to_ascii_uppercase();
+            if status.contains("READY") {
+                // Kaggle mounts a new version a little after calling it ready.
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                return Ok(());
+            }
+            if status.contains("FAILED") || status.contains("DELETED") {
+                return Err(AppError::validation(
+                    "Kaggle could not process the avatar kit",
+                ));
+            }
+        }
+        Err(AppError::validation(
+            "Kaggle did not finish processing the avatar kit within 10 minutes",
+        ))
+    }
+
+    /// One output file of the notebook's last finished run, if it has it.
+    async fn output_file(
+        &self,
+        kernel: &str,
+        file_name: &str,
+        target: &std::path::Path,
+    ) -> Result<bool> {
+        let (user, slug) = kernel.split_once('/').unwrap_or(("", kernel));
+        let answer = self
+            .call(
+                "kernels.KernelsApiService",
+                "ListKernelSessionOutput",
+                serde_json::json!({ "userName": user, "kernelSlug": slug }),
+            )
+            .await?;
+        let url = answer
+            .get("files")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .find(|file| {
+                file.get("fileName").and_then(serde_json::Value::as_str) == Some(file_name)
+            })
+            .and_then(|file| file.get("url").and_then(serde_json::Value::as_str))
+            .map(str::to_owned);
+        let Some(url) = url else { return Ok(false) };
+        let download = reqwest::Client::builder()
+            .timeout(Duration::from_secs(60 * 30))
+            .build()
+            .map_err(|error| AppError::internal(format!("http client: {error}")))?;
+        let mut response = download.get(&url).send().await.map_err(|error| {
+            AppError::validation(format!("downloading the prepared avatar failed: {error}"))
+        })?;
+        if !response.status().is_success() {
+            return Ok(false);
+        }
+        // Streamed to a partial file and renamed when complete, so a broken
+        // download never looks like a prepared avatar.
+        if let Some(parent) = target.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let failed = |error: String| {
+            AppError::internal(format!("could not save the prepared avatar: {error}"))
+        };
+        let partial = target.with_extension("part");
+        let mut file = std::fs::File::create(&partial).map_err(|e| failed(e.to_string()))?;
+        while let Some(chunk) = response.chunk().await.map_err(|error| {
+            AppError::validation(format!("downloading the prepared avatar failed: {error}"))
+        })? {
+            std::io::Write::write_all(&mut file, &chunk).map_err(|e| failed(e.to_string()))?;
+        }
+        drop(file);
+        std::fs::rename(&partial, target).map_err(|e| failed(e.to_string()))?;
+        Ok(true)
+    }
+}
+
+/// Before a new run: keep the prepared avatar from the last run on this PC,
+/// and make sure the kit on Kaggle holds the best thing there is (the
+/// prepared avatar, else the person's video). Returns the kit's marker when
+/// it was uploaded just now.
+async fn community_kit(
+    app: &AppHandle,
+    kaggle: &Kaggle,
+    user: &str,
+    kernel: &str,
+    avatar_id: &str,
+) -> Result<Option<String>> {
+    let data = app.state::<AppState>().paths.data_dir.clone();
+    let mut state = kit_state(&data);
+    if state.avatar_id != avatar_id {
+        state = KitState::default();
+    }
+    let prepared = prepared_file(&data, avatar_id);
+    let file_name = format!("avatar_{avatar_id}.tar");
+
+    // 1. The avatar the last run prepared, kept on this PC.
+    if !prepared.exists() && state.content == "video" {
+        set(
+            app,
+            Phase::Starting,
+            "Saving your prepared avatar from the last Kaggle run…",
+        );
+        match kaggle.output_file(kernel, &file_name, &prepared).await {
+            Ok(true) => {
+                tracing::info!(target: "live", path = %prepared.display(), "prepared avatar saved on this PC");
+            }
+            Ok(false) => {
+                tracing::info!(target: "live", "no prepared avatar in the last run's output yet")
+            }
+            Err(error) => {
+                tracing::warn!(target: "live", %error, "could not fetch the prepared avatar")
+            }
+        }
+    }
+
+    // 2. What to upload.
+    let marker = random_hex()[..12].to_owned();
+    let marker_file = (format!("kit-{marker}.txt"), marker.clone().into_bytes());
+    if prepared.exists() && state.content != "prepared" {
+        set(
+            app,
+            Phase::Starting,
+            "Uploading your prepared avatar to your private Kaggle dataset…",
+        );
+        let bytes = std::fs::read(&prepared).map_err(|error| {
+            AppError::internal(format!("could not read the prepared avatar: {error}"))
+        })?;
+        kaggle
+            .publish_kit(app, user, vec![(file_name, bytes), marker_file])
+            .await?;
+        save_kit_state(
+            &data,
+            &KitState {
+                content: "prepared".into(),
+                avatar_id: avatar_id.into(),
+            },
+        );
+        return Ok(Some(marker));
+    }
+    if state.content.is_empty() {
+        let Some(video) = source_video(&data) else {
+            return Err(AppError::validation(
+                "Choose your 1-minute video under Live Avatar first: your avatar is made from it.",
+            ));
+        };
+        set(
+            app,
+            Phase::Starting,
+            "Uploading your video to your private Kaggle dataset…",
+        );
+        let ext = video
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("mp4")
+            .to_owned();
+        let bytes = std::fs::read(&video)
+            .map_err(|error| AppError::internal(format!("could not read your video: {error}")))?;
+        kaggle
+            .publish_kit(
+                app,
+                user,
+                vec![(format!("avatar.{ext}"), bytes), marker_file],
+            )
+            .await?;
+        save_kit_state(
+            &data,
+            &KitState {
+                content: "video".into(),
+                avatar_id: avatar_id.into(),
+            },
+        );
+        return Ok(Some(marker));
+    }
+    Ok(None)
+}
+
+/// Whether the person's avatar is set up: a Kaggle token, and a video or a
+/// prepared avatar (on this PC or already on Kaggle).
+pub fn setup_complete(data: &std::path::Path) -> bool {
+    crate::edition::kaggle_ready()
+        && (source_video(data).is_some()
+            || !kit_state(data).content.is_empty()
+            || std::fs::read_dir(data.join(KIT_DIR))
+                .map(|entries| {
+                    entries.flatten().any(|entry| {
+                        let name = entry.file_name().to_string_lossy().into_owned();
+                        name.starts_with("avatar_") && name.ends_with(".tar")
+                    })
+                })
+                .unwrap_or(false))
+}
+
+/// What the Live Avatar screens show about the person's avatar.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AvatarSetup {
+    /// A video is chosen and kept on this PC.
+    pub has_video: bool,
+    /// The prepared avatar is kept on this PC (later runs start in minutes).
+    pub prepared: bool,
+    /// What the private Kaggle dataset holds: `video`, `prepared` or empty.
+    pub on_kaggle: String,
+}
+
+#[tauri::command]
+pub async fn avatar_setup(state: tauri::State<'_, AppState>) -> Result<AvatarSetup> {
+    let data = state.paths.data_dir.clone();
+    let id = state.config().await.live.avatar.musetalk_avatar_id;
+    let kit = kit_state(&data);
+    Ok(AvatarSetup {
+        has_video: source_video(&data).is_some(),
+        prepared: prepared_file(&data, &id).exists(),
+        on_kaggle: if kit.avatar_id == id {
+            kit.content
+        } else {
+            String::new()
+        },
+    })
+}
+
+/// The person chose the video their avatar is made from: keep a copy on this
+/// PC, forget any avatar prepared from an earlier video, and start the Kaggle
+/// run that prepares it (the upload happens there).
+#[tauri::command]
+pub async fn choose_avatar_video(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    path: String,
+) -> Result<AvatarSetup> {
+    if crate::edition::COMMUNITY && !crate::edition::kaggle_ready() {
+        return Err(AppError::validation("Add your Kaggle API token first."));
+    }
+    let source = std::path::PathBuf::from(path.trim());
+    let ext = source
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .filter(|ext| VIDEO_TYPES.contains(&ext.as_str()))
+        .ok_or_else(|| AppError::validation("Choose an .mp4, .mov, .webm or .mkv video."))?;
+    let size = std::fs::metadata(&source)
+        .map_err(|_| AppError::validation("That video could not be read."))?
+        .len();
+    if size == 0 || size > MAX_VIDEO_BYTES {
+        return Err(AppError::validation(
+            "Choose a shorter video: about one minute, at most 400 MB.",
+        ));
+    }
+    let data = state.paths.data_dir.clone();
+    let dir = data.join(KIT_DIR);
+    std::fs::create_dir_all(&dir).map_err(|error| {
+        AppError::internal(format!("could not create {}: {error}", dir.display()))
+    })?;
+    for old in VIDEO_TYPES {
+        let _ = std::fs::remove_file(dir.join(format!("source.{old}")));
+    }
+    std::fs::copy(&source, dir.join(format!("source.{ext}")))
+        .map_err(|error| AppError::internal(format!("could not keep your video: {error}")))?;
+    let id = state.config().await.live.avatar.musetalk_avatar_id;
+    let _ = std::fs::remove_file(prepared_file(&data, &id));
+    save_kit_state(&data, &KitState::default());
+    tracing::info!(target: "live", bytes = size, "avatar video chosen");
+    ensure_started(&app);
+    avatar_setup(state).await
+}
+
 /// The worker's phase, for a window that opens later.
 #[tauri::command]
 pub async fn avatar_worker_status() -> Result<WorkerStatus> {
@@ -1000,7 +1493,7 @@ mod tests {
 
     #[test]
     fn the_notebook_carries_settings_and_code() {
-        let text = notebook("me", "https://ntfy.sh/jbw-x", "secret");
+        let text = notebook("me", "https://ntfy.sh/jbw-x", "secret", None);
         assert!(text.contains("os.environ[\"JBW_STOP_TOKEN\"] = \"secret\""));
         assert!(text.starts_with("import os\nos.environ[\"JBW_AVATAR_ID\"] = \"me\"\n"));
         assert!(text.contains("os.environ[\"JBW_RELAY\"] = \"https://ntfy.sh/jbw-x\""));

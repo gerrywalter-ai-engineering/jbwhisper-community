@@ -127,7 +127,7 @@ export const PRACTICE_ANSWERERS: readonly {
     hint:
       'Agent 02 answers, and a live avatar speaks its answers in a separate window. For testing with ' +
       'free providers: your photo offline, Simli on your free key, or a MuseTalk worker on a free GPU.',
-    experimental: true,
+    experimental: !COMMUNITY,
   },
 ];
 
@@ -345,8 +345,8 @@ export function InterviewModeDialog({
     // authorisation. Voice is a preference about wording, not a capability —
     // putting it through the compliance request would make it look like one,
     // and a failure to record it must not stop an interview beginning.
-    if (voiceAvailable) {
-      void api.setAnswerVoice(answerVoice).catch(() => {
+    if (voiceAvailable || COMMUNITY) {
+      void api.setAnswerVoice(COMMUNITY ? 'neutral' : answerVoice).catch(() => {
         // The interview still starts, in whichever voice was already set.
       });
     }
@@ -554,7 +554,7 @@ export function InterviewModeDialog({
           </fieldset>
         )}
 
-        {voiceAvailable && (
+        {(voiceAvailable || COMMUNITY) && (
           <fieldset>
             <legend>Answer voice</legend>
             <p className="hint">
@@ -562,24 +562,29 @@ export function InterviewModeDialog({
               about you — that comes from your notes and from this interview, and this
               setting cannot widen it.
             </p>
-            {ANSWER_VOICES.map((option) => (
-              <label key={option} className="choice">
+            {ANSWER_VOICES.map((option) => {
+              const locked = COMMUNITY && option !== 'neutral';
+              return (
+              <label key={option} className={`choice${locked ? ' choice--locked' : ''}`}>
                 <input
                   type="radio"
                   name="answer-voice"
                   value={option}
-                  checked={answerVoice === option}
+                  checked={COMMUNITY ? option === 'neutral' : answerVoice === option}
+                  disabled={locked}
                   onChange={() => setAnswerVoice(option)}
                 />
                 <span>
                   <strong>
                     {answerVoiceLabel(option)}
-                    {option === 'my_voice' && !voiceReady ? ' — still learning' : ''}
+                    {option === 'my_voice' && !voiceReady && !COMMUNITY ? ' — still learning' : ''}
+                    {locked && <span className="dialog-tag">Pro</span>}
                   </strong>
                   <small>{answerVoiceHint(option)}</small>
                 </span>
               </label>
-            ))}
+              );
+            })}
           </fieldset>
         )}
 

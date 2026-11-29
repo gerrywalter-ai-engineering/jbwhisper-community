@@ -9,6 +9,7 @@
 import type { JSX } from 'react';
 
 import { accountLabels, type AuthStatus } from '../lib/types';
+import { COMMUNITY } from '../lib/edition';
 
 export interface AccountStripProps {
   status: AuthStatus | null;
@@ -34,9 +35,11 @@ export function AccountStrip({ status, busy, onSignOut }: AccountStripProps): JS
         </span>
       ) : null}
 
-      <button type="button" className="account-signout" onClick={onSignOut} disabled={busy}>
-        {busy ? 'Signing out…' : 'Sign out'}
-      </button>
+      {COMMUNITY ? null : (
+        <button type="button" className="account-signout" onClick={onSignOut} disabled={busy}>
+          {busy ? 'Signing out…' : 'Sign out'}
+        </button>
+      )}
     </div>
   );
 }

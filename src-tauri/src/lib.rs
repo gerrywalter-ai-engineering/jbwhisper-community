@@ -173,6 +173,8 @@ pub fn run() {
             avatar::avatar_camera_frame,
             avatar::kaggle::avatar_worker_status,
             avatar::kaggle::start_avatar_worker,
+            avatar::kaggle::avatar_setup,
+            avatar::kaggle::choose_avatar_video,
             avatar::close_avatar_window,
             avatar::set_avatar_enhance,
             avatar::set_avatar_own_voice,
@@ -528,7 +530,21 @@ fn bootstrap() -> Result<(AppState, logging::LoggingHandle)> {
 
     // Migrating before logging is up means the migration's own messages have
     // nowhere to go, so the report is carried out and logged below.
-    let (config, migration) = AppConfig::load_or_create_reporting(&paths)?;
+    let (mut config, migration) = AppConfig::load_or_create_reporting(&paths)?;
+    // Community Edition: the avatar is MuseTalk on the person's own Kaggle GPU,
+    // without the Pro extras (enhancement, system camera, own voice).
+    if crate::edition::COMMUNITY {
+        let avatar = &mut config.live.avatar;
+        avatar.provider = crate::config::AvatarProvider::Worker;
+        avatar.musetalk_host = crate::config::MusetalkHost::Kaggle;
+        avatar.camera = false;
+        avatar.enhance = false;
+        avatar.own_voice = false;
+        avatar.cloud_relay.clear();
+        avatar.cloud_instance.clear();
+        // The Second Brain (vault) is a Pro feature: answers come without notes.
+        config.privacy.allow_vault_access = false;
+    }
 
     // Holds the non-blocking log writer open for the lifetime of the process.
     let logging = logging::init(&paths, &config.logging)?;

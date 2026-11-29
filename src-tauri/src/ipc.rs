@@ -2880,6 +2880,10 @@ pub async fn set_answer_voice(
     voice: Option<AnswerVoice>,
 ) -> Result<VoiceProfileSummary> {
     require_signed_in(&state).await?;
+    // Community Edition: Neutral only; the other answer voices come with Pro.
+    if crate::edition::COMMUNITY && voice.is_some_and(|voice| voice != AnswerVoice::Neutral) {
+        return Err(crate::edition::denied());
+    }
     let config = state
         .update_config(|config| config.voice.answer_voice = voice)
         .await?;
@@ -4005,6 +4009,10 @@ pub async fn set_role_route(
     model: String,
 ) -> Result<AppConfig> {
     require_signed_in(&state).await?;
+    // Community Edition: OpenAI and OpenRouter only; local runtimes come with Pro.
+    if crate::edition::COMMUNITY && provider.is_local() {
+        return Err(crate::edition::denied());
+    }
 
     if !state.billing.permits_provider(provider).await {
         return Err(AppError::NoPlan);
@@ -5110,6 +5118,11 @@ pub async fn open_jobblynt(target: String) -> Result<()> {
     let url = match target.as_str() {
         "plans" => crate::edition::PLANS_URL,
         "pro" => crate::edition::PRO_URL,
+        // The avatar guide's steps.
+        "kaggle-signup" => "https://www.kaggle.com/account/login?phase=startRegisterTab",
+        "kaggle-phone" => "https://www.kaggle.com/settings#phone",
+        "kaggle-token" => "https://www.kaggle.com/settings#api",
+        "camera-app" => "microsoft.windows.camera:",
         "account" => "https://jobblynt.com/jobblynt/?route=account",
         "docs" => "https://jobblynt.com/jobblynt/jbwhisper/docs/",
         _ => return Err(AppError::validation("unknown page")),

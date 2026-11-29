@@ -186,7 +186,11 @@ def run(command: str, cwd: str | None = None) -> None:
 
 
 def find_kit() -> str:
-    found = glob.glob("/kaggle/input/**/server.py", recursive=True)
+    # The kit JBWhisper uploads by itself carries only the avatar (video or
+    # prepared) and a kit-<run>.txt marker; older kits carried server.py.
+    found = glob.glob("/kaggle/input/**/kit-*.txt", recursive=True) or glob.glob(
+        "/kaggle/input/**/server.py", recursive=True
+    )
     if not found:
         raise SystemExit("JBW error: the jbw-live-avatar-kit dataset is not attached")
     return os.path.dirname(found[0])
@@ -334,9 +338,13 @@ def main() -> None:
         for png in glob.glob(f"{avatar_dir}/full_imgs/*.png"):
             cv2.imwrite(png[:-4] + ".jpg", cv2.imread(png), [cv2.IMWRITE_JPEG_QUALITY, 95])
             os.remove(png)
-        # Saved as this run's output: start.py keeps it for the next run.
+        # Saved as this run's output, packed (one file the worker reads in
+        # seconds): JBWhisper downloads it after the run, keeps it on the PC
+        # and uploads it instead of the video next time.
+        packed = f"/kaggle/temp/pack/{AVATAR_ID}"  # not in the output: only the .tar is
+        run(f"{sys.executable} {code}/pack_avatar.py {avatar_dir} {packed}")
         with tarfile.open(f"{WORK}/avatar_{AVATAR_ID}.tar", "w") as tar:
-            tar.add(avatar_dir, arcname=AVATAR_ID)
+            tar.add(packed, arcname=AVATAR_ID)
         say(f"avatar saved for next time: avatar_{AVATAR_ID}.tar")
 
     # 4. Worker and tunnel.

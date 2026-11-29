@@ -17,7 +17,9 @@
 //! * Training and the GPT-Live interviewer,
 //! * Restricted Live and Verified AI Live interviews,
 //! * Phone Connection,
-//! * the own cloud GPU for the avatar.
+//! * the own cloud GPU for the avatar, its enhancement and its system camera,
+//! * answer voices other than Neutral,
+//! * the Second Brain (your vault) and local model runtimes.
 //!
 //! The locks are expressed as a local entitlement snapshot in the same shape
 //! the JobBlynt server sends, so every existing check in Rust and every lock in
@@ -63,8 +65,6 @@ const ALLOWED: &[&str] = &[
     "interview.history",
     "interview.ai_assistant",
     "interview.compliance",
-    "second_brain.use",
-    "second_brain.manage",
 ];
 
 /// What the app shows greyed out, with the way to Pro.
@@ -75,6 +75,12 @@ const PRO_ONLY: &[&str] = &[
     "phone.diagnostics",
     "ai.hosted",
     "avatar.cloud",
+    "avatar.enhance",
+    "avatar.camera",
+    "voice.styles",
+    "second_brain.use",
+    "second_brain.manage",
+    "models.local",
 ];
 
 /// The refusal for a Pro feature.

@@ -1,7 +1,7 @@
 {
   "name": "jbwhisper-community",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "JBWhisper Community Edition: open-source interview practice with your own OpenAI or OpenRouter key.","license": "Apache-2.0",
   "scripts": {

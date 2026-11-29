@@ -442,7 +442,21 @@ async fn answer_question_inner(
             );
             retrieval_loop::RetrievalResult::abandoned(state)
         }
-        result = retrieval_future => result?,
+        result = retrieval_future => match result {
+            Ok(result) => result,
+            // No vault attached (always so in the Community Edition, where the
+            // Second Brain is a Pro feature): answer without the person's notes
+            // rather than not at all. The prompt already refuses to claim
+            // experience it cannot support.
+            Err(error) if !app_state.vault.is_configured() => {
+                tracing::info!(target: "retrieval", %error, "no vault attached; answering without notes");
+                let mut without = retrieval_loop::RetrievalResult::abandoned(state);
+                without.plan.needs_rag = false;
+                without.plan.answer_mode = AnswerMode::ModelOnly;
+                without
+            }
+            Err(error) => return Err(error),
+        },
     };
 
     // The vault is searched for every question. When the loop took its

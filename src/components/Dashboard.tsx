@@ -30,6 +30,7 @@ import { usePlanGuard } from '../lib/planGuard';
 import { BillingPanel } from './BillingPanel';
 import { ProviderKeysCard } from './ProviderKeysCard';
 import { COMMUNITY, communityApi } from '../lib/edition';
+import { ProLock } from './EntitlementStrip';
 
 const PROVIDERS: { id: Provider; label: string; help: string }[] = [
   {
@@ -67,7 +68,14 @@ export function Dashboard({ auth, billing, onError }: DashboardProps): JSX.Eleme
       <AccountCard auth={auth} />
       {hasPlan ? (
         <>
-          <VaultCard onError={onError} />
+          {COMMUNITY ? (
+            <ProLock
+              feature="Your vault"
+              detail="Point JBWhisper at your Obsidian vault so answers are grounded in your own notes."
+            />
+          ) : (
+            <VaultCard onError={onError} />
+          )}
           {/* One keys card, not two. An administrator used to get a second
               top-level section titled "SecondBrain's provider keys" directly
               under their own — two headings a paragraph apart, both about
@@ -319,6 +327,14 @@ function KeysCard({
       <h3 id="dash-keys" className="dash-card__title">
         Your API keys
       </h3>
+      {COMMUNITY ? (
+        <p className="note">
+          JBWhisper Community runs on <strong>your own</strong> OpenAI or OpenRouter key. Paste at least one
+          below: it goes straight to Windows Credential Manager on this PC and is only ever sent to that provider.
+          Agent 02&rsquo;s voice and the live transcription need an OpenAI key; OpenRouter covers the written
+          answers. Included AI comes with JBWhisper Pro.
+        </p>
+      ) : (
       <p className="note">
         JBWhisper runs on JobBlynt&rsquo;s keys within your plan&rsquo;s included
         allowance. Your own OpenAI or OpenRouter key is checked once with a
@@ -326,11 +342,12 @@ function KeysCard({
         fingerprint. It is used when the included allowance is used up, or
         whenever you choose &ldquo;Mine&rdquo; below.
       </p>
+      )}
 
       {/* The rule, said once at the top rather than repeated per provider.
           Both plans start on JBWhisper's models — a shipped installer carries
           no key, so there is nothing else to start on. Lifetime may switch. */}
-      {ownKeysAllowed ? (
+      {COMMUNITY ? null : ownKeysAllowed ? (
         <fieldset className="key-choice">
           <legend>Which keys to use</legend>
           <label className="key-choice__option">

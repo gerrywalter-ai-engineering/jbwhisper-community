@@ -382,6 +382,14 @@ pub fn start_at_launch(app: &AppHandle) {
         // MuseTalk on Kaggle: start the worker and show its window right away;
         // the window shows the worker's state until the face is connected.
         if kaggle_mode(&settings) {
+            // Community Edition, avatar not set up yet: the avatar window
+            // opens with the step-by-step guide, and no GPU is started.
+            if crate::edition::COMMUNITY && !kaggle::setup_complete(&state.paths.data_dir) {
+                if let Err(error) = show_window(&handle) {
+                    tracing::warn!(target: "live", %error, "avatar guide window did not open at launch");
+                }
+                return;
+            }
             kaggle::ensure_started(&handle);
             if let Err(error) = show_window(&handle) {
                 tracing::warn!(target: "live", %error, "avatar window did not open at launch");
@@ -417,6 +425,10 @@ pub async fn set_avatar_camera(
     enabled: bool,
 ) -> Result<camera::CameraStatus> {
     crate::ipc::require_signed_in(&state).await?;
+    // Community Edition: the system camera comes with JBWhisper Pro.
+    if crate::edition::COMMUNITY && enabled {
+        return Err(crate::edition::denied());
+    }
     state
         .update_config(move |config: &mut AppConfig| config.live.avatar.camera = enabled)
         .await?;
@@ -593,7 +605,7 @@ pub async fn set_avatar_settings(
     Ok(status)
 }
 
-/// Experimental: switch the MuseTalk lip-sync enhancement on or off, or change
+/// Switch the MuseTalk lip-sync enhancement on or off, or change
 /// its parts. Saved, and sent to the avatar window, which passes it to its
 /// worker without reconnecting (the voice is never touched).
 #[tauri::command]
@@ -604,6 +616,8 @@ pub async fn set_avatar_enhance(
     parts: EnhanceParts,
 ) -> Result<AvatarStatus> {
     crate::ipc::require_signed_in(&state).await?;
+    // Community Edition: the enhancement comes with JBWhisper Pro.
+    let enhance = enhance && !crate::edition::COMMUNITY;
     state
         .update_config(move |config: &mut AppConfig| {
             config.live.avatar.enhance = enhance;

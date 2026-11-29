@@ -1,5 +1,5 @@
 /**
- * Experimental: the Live Avatar preferences.
+ * The Live Avatar preferences.
  *
  * Exactly one provider draws the avatar, and only the chosen one is used:
  * the offline photo, Simli (with its face), or MuseTalk (your own face) on the
@@ -33,6 +33,13 @@ import {
   enhanceLevel,
 } from '../lib/avatar';
 import { KaggleTokenField } from './KaggleTokenField';
+import { AvatarVideoSetup } from './AvatarVideoSetup';
+import { COMMUNITY } from '../lib/edition';
+
+/** Community Edition: the tag on a JBWhisper Pro feature. */
+function ProTag(): JSX.Element {
+  return <span className="dialog-tag">Pro</span>;
+}
 
 export interface AvatarPreferencesProps {
   onError: (message: string | null) => void;
@@ -185,13 +192,11 @@ export function AvatarPreferences({ onError }: AvatarPreferencesProps): JSX.Elem
   return (
     <div className="avatar-preferences">
       <p className="note">
-        <span className="dialog-tag">Experimental</span> Used when Practice runs &ldquo;Agent 02
-        answers with live avatar&rdquo;. Agent 02&rsquo;s
-        voice is always GPT-Live&rsquo;s own; the provider chosen here only makes the face, and
-        only that provider is used.
+        Used when Practice runs &ldquo;Agent 02 answers with live avatar&rdquo;. Agent 02&rsquo;s voice is
+        GPT-Live&rsquo;s own; your avatar only makes the face, lip-synced by MuseTalk on your own free Kaggle GPU.
       </p>
 
-      <KaggleTokenField onError={onError} />
+      {COMMUNITY ? <AvatarVideoSetup onError={onError} /> : <KaggleTokenField onError={onError} />}
 
       <fieldset>
         <legend>Provider</legend>
@@ -269,6 +274,7 @@ export function AvatarPreferences({ onError }: AvatarPreferencesProps): JSX.Elem
             </label>
           ))}
 
+          {!COMMUNITY && (
           <label className="avatar-field">
             <span>Your avatar (the prepared face, from your video)</span>
             <input
@@ -276,9 +282,11 @@ export function AvatarPreferences({ onError }: AvatarPreferencesProps): JSX.Elem
               onChange={(event) => change({ musetalk_avatar_id: event.target.value })}
             />
           </label>
+          )}
 
           {draft.musetalk_host === 'kaggle' && (
             <>
+              {!COMMUNITY && (
               <label className="avatar-field">
                 <span>Kaggle notebook (user/name)</span>
                 <input
@@ -287,6 +295,7 @@ export function AvatarPreferences({ onError }: AvatarPreferencesProps): JSX.Elem
                   onChange={(event) => change({ kaggle_kernel: event.target.value })}
                 />
               </label>
+              )}
               <p className="note">
                 Worker address:{' '}
                 {status.musetalkUrl ? (
@@ -332,15 +341,15 @@ export function AvatarPreferences({ onError }: AvatarPreferencesProps): JSX.Elem
       )}
 
       {draft.provider === 'musetalk' && (
-        <fieldset className="avatar-enhance-settings">
+        <fieldset className={`avatar-enhance-settings${COMMUNITY ? ' fieldset--locked' : ''}`} disabled={COMMUNITY}>
           <legend>
-            Lip-sync enhancement <span className="dialog-tag">Experimental</span>
+            Lip-sync enhancement {COMMUNITY ? <ProTag /> : <span className="dialog-tag">Experimental</span>}
           </legend>
           <label className="choice">
             <input
               type="checkbox"
-              checked={enhanceOn}
-              disabled={enhanceBusy}
+              checked={enhanceOn && !COMMUNITY}
+              disabled={enhanceBusy || COMMUNITY}
               onChange={(event) => switchEnhance(event.target.checked, enhanceParts)}
             />
             <span>
@@ -380,15 +389,15 @@ export function AvatarPreferences({ onError }: AvatarPreferencesProps): JSX.Elem
       )}
 
       {draft.provider === 'musetalk' && (
-        <fieldset className="avatar-own-voice">
+        <fieldset className={`avatar-own-voice${COMMUNITY ? ' fieldset--locked' : ''}`} disabled={COMMUNITY}>
           <legend>
-            Own voice <span className="dialog-tag">Experimental</span>
+            Own voice {COMMUNITY ? <ProTag /> : <span className="dialog-tag">Experimental</span>}
           </legend>
           <label className="choice">
             <input
               type="checkbox"
-              checked={Boolean(draft.own_voice)}
-              disabled={voiceBusy}
+              checked={Boolean(draft.own_voice) && !COMMUNITY}
+              disabled={voiceBusy || COMMUNITY}
               onChange={(event) => switchOwnVoice(event.target.checked)}
             />
             <span>
@@ -449,13 +458,13 @@ export function AvatarPreferences({ onError }: AvatarPreferencesProps): JSX.Elem
         </fieldset>
       )}
 
-      <fieldset>
-        <legend>System camera</legend>
+      <fieldset className={COMMUNITY ? 'fieldset--locked' : undefined} disabled={COMMUNITY}>
+        <legend>System camera {COMMUNITY && <ProTag />}</legend>
         <label className="choice">
           <input
             type="checkbox"
-            checked={draft.camera}
-            disabled={cameraBusy}
+            checked={draft.camera && !COMMUNITY}
+            disabled={cameraBusy || COMMUNITY}
             onChange={(event) => {
               const enabled = event.target.checked;
               setCameraBusy(true);

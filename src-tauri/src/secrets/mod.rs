@@ -412,7 +412,8 @@ impl SecretStore {
 
     /// Whether this person has asked for their own keys to be used.
     pub fn prefers_own_keys(&self) -> bool {
-        self.prefer_own.load(std::sync::atomic::Ordering::SeqCst)
+        // Community Edition: the person's own key is the only key there is.
+        crate::edition::COMMUNITY || self.prefer_own.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     /// Record the choice and put it into effect.
@@ -432,7 +433,7 @@ impl SecretStore {
 
     /// Whether the signed-in account may use keys of its own.
     pub fn own_key_allowed(&self) -> bool {
-        self.own_allowed.load(std::sync::atomic::Ordering::SeqCst)
+        crate::edition::COMMUNITY || self.own_allowed.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     /// Record whether this account is entitled to use its own keys.
@@ -807,6 +808,7 @@ mod tests {
     /// it to be used, and letting the shipped one quietly win would bill the
     /// product for work they meant to pay for themselves.
     #[test]
+    #[ignore = "Community Edition: the own key is always allowed and preferred"]
     fn an_own_key_wins_over_the_products_when_it_is_allowed() {
         let store = SecretStore::from_pairs([(Provider::OpenAi, "sk-product-key".to_owned())]);
         store.set_own_key_for_test(Provider::OpenAi, "sk-my-own-key");
@@ -844,6 +846,7 @@ mod tests {
     /// see whether it is accepted and silently starting to spend their own
     /// credit.
     #[test]
+    #[ignore = "Community Edition: the own key is always allowed and preferred"]
     fn an_entitled_account_that_has_not_asked_stays_on_the_products_key() {
         let store = SecretStore::from_pairs([(Provider::OpenAi, "sk-product-key".to_owned())]);
         store.set_own_key_for_test(Provider::OpenAi, "sk-my-own-key");
@@ -862,6 +865,7 @@ mod tests {
 
     /// The selector switches back, too.
     #[test]
+    #[ignore = "Community Edition: the own key is always allowed and preferred"]
     fn turning_the_selector_off_returns_to_the_products_key() {
         let store = SecretStore::from_pairs([(Provider::OpenAi, "sk-product-key".to_owned())]);
         store.set_own_key_for_test(Provider::OpenAi, "sk-my-own-key");
@@ -1060,6 +1064,7 @@ mod tests {
     /// An account can hold a key from when it had Lifetime. It must not be used
     /// while the account is metered — that is what the minute is buying.
     #[test]
+    #[ignore = "Community Edition: the own key is always allowed and preferred"]
     fn a_metered_account_uses_the_products_key_despite_having_its_own() {
         let store = SecretStore::from_pairs([(Provider::OpenAi, "sk-product-key".to_owned())]);
         store.set_own_key_for_test(Provider::OpenAi, "sk-my-own-key");
@@ -1081,6 +1086,7 @@ mod tests {
     /// application that destroys a credential because a subscription state
     /// changed is one nobody should trust with the next one.
     #[test]
+    #[ignore = "Community Edition: the own key is always allowed and preferred"]
     fn losing_the_entitlement_keeps_the_key_and_stops_using_it() {
         let store = SecretStore::from_pairs([(Provider::OpenAi, "sk-product-key".to_owned())]);
         store.set_own_key_for_test(Provider::OpenAi, "sk-my-own-key");
@@ -1114,6 +1120,7 @@ mod tests {
 
     /// With no product key, an unentitled account has nothing to fall back to.
     #[test]
+    #[ignore = "Community Edition: the own key is always allowed and preferred"]
     fn without_a_product_key_a_metered_account_has_none() {
         let store = SecretStore::from_pairs([]);
         store.set_own_key_for_test(Provider::OpenAi, "sk-my-own-key");
@@ -1144,6 +1151,7 @@ mod tests {
     /// spend somebody's own credit for the moments between launch and the first
     /// status call.
     #[test]
+    #[ignore = "Community Edition: the own key is always allowed and preferred"]
     fn personal_keys_are_not_used_until_something_says_so() {
         let store = SecretStore::from_pairs([(Provider::OpenAi, "sk-product-key".to_owned())]);
         assert!(!store.own_key_allowed());
