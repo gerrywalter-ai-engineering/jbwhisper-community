@@ -19,6 +19,7 @@
  * a sentence frozen mid-word looks exactly like a sentence still being spoken.
  */
 
+import { LiveSeesIndicator } from '../components/LiveSeesIndicator';
 import {
   useCallback,
   useEffect,
@@ -334,6 +335,9 @@ export function Ticker(): JSX.Element {
             }}
             onAsked={noteAsked}
           />
+
+          {/* Whenever GPT-Live receives frames, it says so here (spec 02). */}
+          <LiveSeesIndicator />
 
           {idleRun ? (
             <IdleRunNoticeLine notice={idleRun} onHandled={() => setIdleRun(null)} />

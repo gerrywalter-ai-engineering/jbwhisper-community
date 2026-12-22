@@ -22,6 +22,8 @@
 
 use serde_json::{json, Value};
 
+use crate::config::SpeechEagerness;
+
 /// GPT-Live's one PCM rate for this application. 24 kHz is the documented
 /// default and matches the realtime transcription socket, so one resampler
 /// setting serves both.
@@ -60,17 +62,38 @@ pub enum Delegation {
     },
 }
 
+impl Default for Delegation {
+    fn default() -> Self {
+        Self::Client
+    }
+}
+
+/// Standby (WebRTC only): the session waits for speech before inference
+/// starts, and returns to standby after `idle_timeout_s` without a transcript.
+/// Billed at the lower standby rate while it waits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Standby {
+    /// 5-60, OpenAI's documented range.
+    pub idle_timeout_s: u8,
+}
+
 /// Everything fixed at session start.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SessionSpec {
     pub model: String,
     pub instructions: String,
+    /// A named API voice (`marin`).
     pub voice: String,
     pub delegation: Delegation,
+    /// `None` leaves the server default (`medium`).
+    pub speech_eagerness: Option<SpeechEagerness>,
+    /// WebRTC only; ignored on the WebSocket, where standby does not exist.
+    pub standby: Option<Standby>,
 }
 
-/// The first message on the socket.
-pub fn session_start(spec: &SessionSpec, event_id: &str) -> Value {
+/// The `session` object both transports share, minus anything only one of
+/// them carries.
+fn session_object(spec: &SessionSpec) -> Value {
     let delegation = match &spec.delegation {
         Delegation::Client => json!({ "type": "client" }),
         Delegation::Responses {
@@ -85,19 +108,92 @@ pub fn session_start(spec: &SessionSpec, event_id: &str) -> Value {
         }
     };
 
+    let mut session = json!({
+        "model": spec.model,
+        "instructions": spec.instructions,
+        "audio": { "output": { "voice": spec.voice.trim() } },
+        "delegation": delegation,
+    });
+    if let Some(eagerness) = spec.speech_eagerness {
+        session["speech_eagerness"] = json!(eagerness.as_str());
+    }
+    session
+}
+
+/// The first message on the WebSocket. Standby is WebRTC-only and is left out.
+pub fn session_start(spec: &SessionSpec, event_id: &str) -> Value {
+    let mut session = session_object(spec);
+    session["audio"]["format"] = json!({ "type": "audio/pcm", "rate": SAMPLE_RATE });
     json!({
         "type": "session.start",
         "event_id": event_id,
-        "session": {
-            "model": spec.model,
-            "instructions": spec.instructions,
-            "audio": {
-                "format": { "type": "audio/pcm", "rate": SAMPLE_RATE },
-                "output": { "voice": spec.voice },
-            },
-            "delegation": delegation,
-        }
+        "session": session,
     })
+}
+
+/// The body of `POST /v1/live/sessions` for a WebRTC session: the same
+/// `session` object, without `audio.format` (SDP negotiates it), with standby
+/// when asked for, and the browser's offer as `transport.sdp`. No
+/// `session.start` follows: the HTTP request starts the session.
+pub fn webrtc_create_body(spec: &SessionSpec, offer_sdp: &str) -> Value {
+    let mut session = session_object(spec);
+    if let Some(standby) = spec.standby {
+        session["wake_policy"] = json!({ "type": "speech" });
+        session["idle_timeout_s"] = json!(standby.idle_timeout_s.clamp(5, 60));
+    }
+    json!({
+        "session": session,
+        "transport": { "type": "webrtc", "sdp": offer_sdp },
+    })
+}
+
+/// What `POST /v1/live/sessions` answers for WebRTC.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebRtcAnswer {
+    pub session_id: String,
+    pub sdp_answer: String,
+    /// Echoed back when the server includes the session snapshot.
+    pub speech_eagerness: Option<SpeechEagerness>,
+}
+
+/// Read the create response. Tolerant: the documented shape is
+/// `{ session: { id }, transport: { type, sdp } }`; a flat `id`/`sdp` is
+/// accepted as well.
+pub fn parse_webrtc_answer(body: &Value) -> Option<WebRtcAnswer> {
+    let session_id = body
+        .pointer("/session/id")
+        .or_else(|| body.get("id"))
+        .or_else(|| body.get("session_id"))
+        .and_then(Value::as_str)
+        .filter(|id| !id.trim().is_empty())?
+        .to_owned();
+    let sdp_answer = body
+        .pointer("/transport/sdp")
+        .or_else(|| body.get("sdp"))
+        .and_then(Value::as_str)
+        .filter(|sdp| !sdp.trim().is_empty())?
+        .to_owned();
+    let speech_eagerness = body
+        .pointer("/session/speech_eagerness")
+        .and_then(Value::as_str)
+        .and_then(SpeechEagerness::parse);
+    Some(WebRtcAnswer {
+        session_id,
+        sdp_answer,
+        speech_eagerness,
+    })
+}
+
+/// `https://api.openai.com/v1` → `https://api.openai.com/v1/live/sessions`
+pub fn sessions_url(base_url: &str) -> String {
+    format!("{}/live/sessions", base_url.trim_end_matches('/'))
+}
+
+/// The sideband for a running session:
+/// `wss://api.openai.com/v1/live/sessions/{id}/attach`, with the person's
+/// own key (the Community Edition has no gateway).
+pub fn attach_url(base_url: &str, session_id: &str) -> String {
+    format!("{}/{}/attach", live_url(base_url), session_id.trim())
 }
 
 /// PCM16 up. Callers must keep chunks sample-aligned (even byte length).
@@ -163,16 +259,22 @@ fn clip(text: &str, max_chars: usize) -> String {
 pub enum LiveEvent {
     Started {
         session_id: Option<String>,
+        /// The reply timing the server applied, for telemetry.
+        speech_eagerness: Option<SpeechEagerness>,
     },
-    /// What the other side said, as GPT-Live heard it.
+    /// What the other side said, as GPT-Live heard it. `start_ms`/`end_ms`
+    /// are the fragment's place on the session timeline, kept for turn
+    /// splitting by timing rather than packet arrival.
     InputTranscript {
         delta: String,
         start_ms: Option<u64>,
+        end_ms: Option<u64>,
     },
     /// What GPT-Live is saying.
     OutputTranscript {
         delta: String,
         start_ms: Option<u64>,
+        end_ms: Option<u64>,
     },
     /// Decoded PCM16 at [`SAMPLE_RATE`].
     OutputAudio(Vec<u8>),
@@ -198,6 +300,11 @@ pub enum LiveEvent {
     Appended {
         client_event_id: Option<String>,
     },
+    /// Standby (WebRTC): the idle timeout stopped inference; the connection
+    /// and the sideband stay open.
+    Paused,
+    /// Standby (WebRTC): inference is ready again, including the first wake.
+    Resumed,
 }
 
 /// Translate one server message, or `None` for bookkeeping.
@@ -213,17 +320,24 @@ pub fn decode(text: &str) -> Option<LiveEvent> {
                 .and_then(|session| session.get("id"))
                 .and_then(Value::as_str)
                 .map(str::to_owned),
+            speech_eagerness: value
+                .pointer("/session/speech_eagerness")
+                .and_then(Value::as_str)
+                .and_then(SpeechEagerness::parse),
         }),
+        "session.paused" => Some(LiveEvent::Paused),
+        "session.resumed" => Some(LiveEvent::Resumed),
         "session.input_transcript.delta" | "session.output_transcript.delta" => {
             let delta = string("delta")?;
             if delta.is_empty() {
                 return None;
             }
             let start_ms = value.get("start_ms").and_then(Value::as_u64);
+            let end_ms = value.get("end_ms").and_then(Value::as_u64);
             Some(if kind == "session.input_transcript.delta" {
-                LiveEvent::InputTranscript { delta, start_ms }
+                LiveEvent::InputTranscript { delta, start_ms, end_ms }
             } else {
-                LiveEvent::OutputTranscript { delta, start_ms }
+                LiveEvent::OutputTranscript { delta, start_ms, end_ms }
             })
         }
         "session.output_audio.delta" => {
@@ -288,10 +402,11 @@ mod tests {
 
     fn spec(delegation: Delegation) -> SessionSpec {
         SessionSpec {
-            model: "gpt-live-1".into(),
+            model: crate::config::LIVE_MODEL.into(),
             instructions: "Answer as the candidate.".into(),
             voice: "marin".into(),
             delegation,
+            ..SessionSpec::default()
         }
     }
 
@@ -317,7 +432,7 @@ mod tests {
         assert_eq!(start["type"], "session.start");
         assert_eq!(start["event_id"], "event_start");
         let session = &start["session"];
-        assert_eq!(session["model"], "gpt-live-1");
+        assert_eq!(session["model"], crate::config::LIVE_MODEL);
         assert_eq!(session["audio"]["format"]["type"], "audio/pcm");
         assert_eq!(session["audio"]["format"]["rate"], 24_000);
         assert_eq!(session["audio"]["output"]["voice"], "marin");
@@ -376,7 +491,8 @@ mod tests {
         assert_eq!(
             event,
             LiveEvent::Started {
-                session_id: Some("sess_1".into())
+                session_id: Some("sess_1".into()),
+                speech_eagerness: None,
             }
         );
     }
@@ -391,7 +507,8 @@ mod tests {
             heard,
             LiveEvent::InputTranscript {
                 delta: "What is".into(),
-                start_ms: Some(1000)
+                start_ms: Some(1000),
+                end_ms: Some(1200),
             }
         );
         let said =
@@ -495,5 +612,109 @@ mod tests {
         assert!(decode(r#"{"type":"session.output_transcript.delta","delta":""}"#).is_none());
         assert!(decode("not json").is_none());
         assert!(decode("{}").is_none());
+    }
+
+    #[test]
+    fn eagerness_goes_up_only_when_set_and_nothing_is_stored() {
+        let plain = session_start(&spec(Delegation::Client), "e");
+        assert!(plain["session"].get("speech_eagerness").is_none());
+        assert!(plain["session"].get("store").is_none(), "store stays the server's false");
+
+        let tuned = session_start(
+            &SessionSpec {
+                speech_eagerness: Some(SpeechEagerness::Low),
+                ..spec(Delegation::Client)
+            },
+            "e",
+        );
+        assert_eq!(tuned["session"]["speech_eagerness"], "low");
+        assert!(tuned["session"].get("store").is_none());
+    }
+
+    #[test]
+    fn the_websocket_start_never_carries_standby() {
+        let start = session_start(
+            &SessionSpec {
+                standby: Some(Standby { idle_timeout_s: 20 }),
+                ..spec(Delegation::Client)
+            },
+            "e",
+        );
+        assert!(start["session"].get("wake_policy").is_none());
+        assert!(start["session"].get("idle_timeout_s").is_none());
+    }
+
+    #[test]
+    fn the_webrtc_create_body_has_no_audio_format_and_carries_the_offer() {
+        let body = webrtc_create_body(
+            &SessionSpec {
+                speech_eagerness: Some(SpeechEagerness::High),
+                standby: Some(Standby { idle_timeout_s: 90 }),
+                ..spec(Delegation::Client)
+            },
+            "v=0 offer",
+        );
+        let session = &body["session"];
+        assert_eq!(session["model"], crate::config::LIVE_MODEL);
+        assert_eq!(session["speech_eagerness"], "high");
+        assert!(session["audio"].get("format").is_none(), "SDP negotiates the format");
+        assert_eq!(session["audio"]["output"]["voice"], "marin");
+        assert_eq!(session["wake_policy"]["type"], "speech");
+        assert_eq!(session["idle_timeout_s"], 60, "clamped to the documented range");
+        assert_eq!(body["transport"]["type"], "webrtc");
+        assert_eq!(body["transport"]["sdp"], "v=0 offer");
+        assert!(body.get("type").is_none(), "not a session.start event");
+    }
+
+    #[test]
+    fn the_webrtc_answer_is_read_from_the_documented_shape_and_tolerantly() {
+        let documented = json!({
+            "session": { "id": "live_123", "speech_eagerness": "low" },
+            "transport": { "type": "webrtc", "sdp": "v=0 answer" }
+        });
+        assert_eq!(
+            parse_webrtc_answer(&documented),
+            Some(WebRtcAnswer {
+                session_id: "live_123".into(),
+                sdp_answer: "v=0 answer".into(),
+                speech_eagerness: Some(SpeechEagerness::Low),
+            })
+        );
+        let flat = json!({ "id": "live_9", "sdp": "v=0" });
+        assert_eq!(parse_webrtc_answer(&flat).unwrap().session_id, "live_9");
+        assert!(parse_webrtc_answer(&json!({ "session": { "id": "x" } })).is_none());
+        assert!(parse_webrtc_answer(&json!({ "transport": { "sdp": "v=0" } })).is_none());
+    }
+
+    #[test]
+    fn the_create_and_sideband_urls_go_straight_to_openai() {
+        assert_eq!(
+            attach_url("https://api.openai.com/v1", "live_123"),
+            "wss://api.openai.com/v1/live/sessions/live_123/attach"
+        );
+        assert_eq!(
+            sessions_url("https://api.openai.com/v1/"),
+            "https://api.openai.com/v1/live/sessions"
+        );
+    }
+
+    #[test]
+    fn started_reports_the_applied_eagerness_and_standby_is_decoded() {
+        let event = decode(
+            r#"{"type":"session.started","session":{"id":"s","speech_eagerness":"high"}}"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            event,
+            LiveEvent::Started { speech_eagerness: Some(SpeechEagerness::High), .. }
+        ));
+        assert_eq!(decode(r#"{"type":"session.paused"}"#), Some(LiveEvent::Paused));
+        assert_eq!(decode(r#"{"type":"session.resumed"}"#), Some(LiveEvent::Resumed));
+    }
+
+    #[test]
+    fn reflected_input_audio_on_a_sideband_is_ignored() {
+        // The sideband reflects the caller's audio; the app already has it.
+        assert!(decode(r#"{"type":"session.input_audio.append","audio":"AAAA"}"#).is_none());
     }
 }

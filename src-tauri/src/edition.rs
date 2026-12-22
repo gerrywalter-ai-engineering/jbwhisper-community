@@ -7,7 +7,9 @@
 //! What it includes:
 //!
 //! * **Interview Practice**, answered either by you on the microphone or by
-//!   Agent 02 (GPT-Live, which needs an OpenAI key);
+//!   Agent 02 (GPT-Live 1.2, which needs an OpenAI key);
+//! * **Practice video** ("show and ask": camera, window, screen or the
+//!   whiteboard), only with the person's own OpenAI key (see [`live_video`]);
 //! * **Agent 02 with live avatar**, once the person has saved their own Kaggle
 //!   API token: the avatar worker runs on their free Kaggle GPU.
 //!
@@ -82,6 +84,32 @@ const PRO_ONLY: &[&str] = &[
     "second_brain.manage",
     "models.local",
 ];
+
+/// OpenAI's pricing page, linked from the video cost hint.
+pub const OPENAI_PRICING_URL: &str = "https://developers.openai.com/api/docs/pricing";
+
+/// What the video controls say while no OpenAI key is saved.
+pub const VIDEO_NEEDS_KEY: &str = "Add your own OpenAI key to use video";
+
+/// Whether GPT-Live may be shown video here.
+///
+/// The Community Edition has no gateway and no plan minutes: video runs only
+/// in Practice, and only on the person's own OpenAI key (which OpenAI bills
+/// them for directly). Training and the live interviews stay Pro, so every
+/// other mode gets the Pro refusal. `Err` carries the sentence the window
+/// shows verbatim.
+pub fn live_video(
+    mode: Option<crate::compliance::InterviewMode>,
+    own_openai_key: bool,
+) -> std::result::Result<(), &'static str> {
+    if mode != Some(crate::compliance::InterviewMode::Practice) {
+        return Err(DENY_MESSAGE);
+    }
+    if !own_openai_key {
+        return Err(VIDEO_NEEDS_KEY);
+    }
+    Ok(())
+}
 
 /// The refusal for a Pro feature.
 pub fn denied() -> AppError {
@@ -243,5 +271,23 @@ mod tests {
             assert!(allowed(id), "{id} is part of the Community Edition");
         }
         assert_eq!(snap["effectivePlan"], "community");
+    }
+
+    #[test]
+    fn video_needs_practice_and_an_own_openai_key() {
+        use crate::compliance::InterviewMode;
+        assert_eq!(live_video(Some(InterviewMode::Practice), true), Ok(()));
+        assert_eq!(
+            live_video(Some(InterviewMode::Practice), false),
+            Err(VIDEO_NEEDS_KEY)
+        );
+        for mode in [
+            InterviewMode::Training,
+            InterviewMode::VerifiedAiLive,
+            InterviewMode::RestrictedLive,
+        ] {
+            assert_eq!(live_video(Some(mode), true), Err(DENY_MESSAGE), "{mode:?} is Pro");
+        }
+        assert_eq!(live_video(None, true), Err(DENY_MESSAGE));
     }
 }

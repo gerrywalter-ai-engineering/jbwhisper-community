@@ -5023,3 +5023,84 @@ legend {
 .avs-error { color: #e5484d; font-weight: 600; }
 .fieldset--locked { opacity: 0.5; }
 @keyframes avs-pulse { 50% { opacity: 0.3; } }
+
+/* GPT-Live 1.2 video controls (spec 02): source chips, "sees" lamp, preview,
+   whiteboard. No element here scrolls; the canvas scales with the card. */
+.live-video {
+  display: grid;
+  gap: 8px;
+}
+
+.live-video + .live-video {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.live-video__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-video__lamp {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line-2);
+}
+
+.live-video__lamp--on {
+  background: var(--green);
+  box-shadow: 0 0 0 3px rgb(47 158 107 / 18%);
+}
+
+.live-video__sees {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ok);
+}
+
+.live-video__preview {
+  width: 240px;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-sm);
+  background: var(--sink);
+  object-fit: contain;
+}
+
+.chip--stop {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.whiteboard {
+  display: grid;
+  gap: 8px;
+}
+
+.whiteboard__text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.whiteboard__canvas {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: #ffffff;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.whiteboard__canvas--text {
+  cursor: text;
+}
+
+.whiteboard__canvas--eraser {
+  cursor: cell;
+}

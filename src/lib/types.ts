@@ -866,7 +866,36 @@ export interface LiveConfig {
   agent01_feeds: AgentFeed;
   /** The app source Agent 02 speaks into during training. */
   agent02_feeds: AgentFeed;
+  // --- GPT-Live 1.2. Optional: older configs lack them.
+  /** Per-role model overrides; empty means `model`. */
+  interviewer_model?: string;
+  answerer_model?: string;
+  /** Reply timing per role, fixed at session start. */
+  interviewer_eagerness?: SpeechEagerness;
+  answerer_eagerness?: SpeechEagerness;
+  drill_eagerness?: SpeechEagerness;
+  transport?: LiveTransport;
+  /** Standby: seconds of quiet before the session idles (5–60). */
+  standby_idle_s?: number;
 }
+
+/** `speech_eagerness`: how readily GPT-Live starts a reply during a pause. */
+export type SpeechEagerness = 'low' | 'medium' | 'high';
+export const SPEECH_EAGERNESS: readonly SpeechEagerness[] = ['low', 'medium', 'high'];
+
+/** How a GPT-Live session travels. WebRTC carries video; WebSocket is the fallback. */
+export type LiveTransport = 'webrtc' | 'websocket';
+export const LIVE_TRANSPORTS: readonly LiveTransport[] = ['webrtc', 'websocket'];
+
+/** One row of OpenAI's voice table, as the backend lists it (`live_voices`). */
+export interface LiveVoiceInfo {
+  id: string;
+  name: string;
+  language: string;
+  region: string;
+  presentation: string;
+}
+
 
 /** Which of the app's own sources a GPT-Live agent speaks into. */
 export type AgentFeed = 'system' | 'microphone' | 'nothing';
@@ -1040,22 +1069,79 @@ export const LIVE_SETUPS: readonly LiveSetup[] = [
   },
 ];
 
-/** The voices GPT-Live documents, by API name, with what each sounds like. */
-export const LIVE_VOICE_OPTIONS: readonly { id: string; label: string }[] = [
-  { id: 'marin', label: 'Marin · the default voice' },
-  { id: 'meridian', label: 'Meridian · North American, masculine' },
-  { id: 'gleam', label: 'Gleam · North American, feminine' },
-  { id: 'vesper', label: 'Vesper · British, masculine' },
-  { id: 'willow', label: 'Willow · Irish, feminine' },
-  { id: 'stone', label: 'Stone · Irish, masculine' },
-  { id: 'quartz', label: 'Quartz · Australian, feminine' },
-  { id: 'ripple', label: 'Ripple · Australian, masculine' },
-  { id: 'delta', label: 'Delta · Southern U.S., feminine' },
-  { id: 'cinder', label: 'Cinder · Southern U.S., masculine' },
-  { id: 'beacon', label: 'Beacon · Filipino English, masculine' },
-  { id: 'bossa', label: 'Bossa · Brazilian Portuguese, feminine' },
-  { id: 'tempo', label: 'Tempo · Brazilian Portuguese, masculine' },
+/**
+ * OpenAI's GPT-Live voice table ("Managing GPT-Live sessions" → Voice options,
+ * read 2026-12-22), in the table's order. `marin` is the documented default
+ * voice but not a row of the table; it comes first so the default is always
+ * offered. The table has no Thai voice. The backend's `live_voices` returns the
+ * same list; this copy is the fallback when it cannot be asked.
+ */
+export const LIVE_VOICE_TABLE: readonly LiveVoiceInfo[] = [
+  { id: 'marin', name: 'Marin', language: 'Standard', region: '', presentation: 'default voice' },
+  { id: 'yomna', name: 'Yomna', language: 'Arabic', region: 'Egyptian', presentation: 'Feminine' },
+  { id: 'nader', name: 'Nader', language: 'Arabic', region: 'Egyptian', presentation: 'Masculine' },
+  { id: 'pearl', name: 'Pearl', language: 'English', region: 'Australian', presentation: 'Feminine' },
+  { id: 'quartz', name: 'Quartz', language: 'English', region: 'Australian', presentation: 'Feminine' },
+  { id: 'ripple', name: 'Ripple', language: 'English', region: 'Australian', presentation: 'Masculine' },
+  { id: 'halo', name: 'Halo', language: 'English', region: 'British', presentation: 'Feminine' },
+  { id: 'vesper', name: 'Vesper', language: 'English', region: 'British', presentation: 'Masculine' },
+  { id: 'aabha', name: 'Aabha', language: 'English', region: 'Indian', presentation: 'Feminine' },
+  { id: 'willow', name: 'Willow', language: 'English', region: 'Irish', presentation: 'Feminine' },
+  { id: 'stone', name: 'Stone', language: 'English', region: 'Irish', presentation: 'Masculine' },
+  { id: 'gleam', name: 'Gleam', language: 'English', region: 'North American', presentation: 'Feminine' },
+  { id: 'meridian', name: 'Meridian', language: 'English', region: 'North American', presentation: 'Masculine' },
+  { id: 'bossa', name: 'Bossa', language: 'Portuguese', region: 'Brazilian', presentation: 'Feminine' },
+  { id: 'tempo', name: 'Tempo', language: 'Portuguese', region: 'Brazilian', presentation: 'Masculine' },
+  { id: 'beacon', name: 'Beacon', language: 'English', region: 'Filipino', presentation: 'Masculine' },
+  { id: 'delta', name: 'Delta', language: 'English', region: 'Southern U.S.', presentation: 'Feminine' },
+  { id: 'cinder', name: 'Cinder', language: 'English', region: 'Southern U.S.', presentation: 'Masculine' },
+  { id: 'calandria', name: 'Calandria', language: 'Spanish', region: 'Argentine', presentation: 'Feminine' },
+  { id: 'compas', name: 'Compás', language: 'Spanish', region: 'Argentine', presentation: 'Masculine' },
+  { id: 'hornero', name: 'Hornero', language: 'Spanish', region: 'Argentine', presentation: 'Masculine' },
+  { id: 'luciernaga', name: 'Luciérnaga', language: 'Spanish', region: 'Mexican', presentation: 'Feminine' },
+  { id: 'destello', name: 'Destello', language: 'Spanish', region: 'Mexican', presentation: 'Masculine' },
+  { id: 'senda', name: 'Senda', language: 'Spanish', region: 'Spain', presentation: 'Feminine' },
+  { id: 'lino', name: 'Lino', language: 'Spanish', region: 'Spain', presentation: 'Masculine' },
+  { id: 'nuri', name: 'Nuri', language: 'German', region: '', presentation: 'Feminine' },
+  { id: 'juni', name: 'Juni', language: 'German', region: '', presentation: 'Feminine' },
+  { id: 'flitz', name: 'Flitz', language: 'German', region: '', presentation: 'Masculine' },
+  { id: 'brise', name: 'Brise', language: 'French', region: '', presentation: 'Feminine' },
+  { id: 'sillage', name: 'Sillage', language: 'French', region: '', presentation: 'Masculine' },
+  { id: 'nira', name: 'Nira', language: 'Hindi', region: '', presentation: 'Feminine' },
+  { id: 'harema', name: 'Harema', language: 'Japanese', region: '', presentation: 'Feminine' },
+  { id: 'shida', name: 'Shida', language: 'Japanese', region: '', presentation: 'Masculine' },
+  { id: 'noeul', name: 'Noeul', language: 'Korean', region: '', presentation: 'Feminine' },
+  { id: 'sandeul', name: 'Sandeul', language: 'Korean', region: '', presentation: 'Masculine' },
+  { id: 'bailin', name: 'Bailin', language: 'Mandarin Chinese', region: '', presentation: 'Feminine' },
+  { id: 'tanyang', name: 'Tanyang', language: 'Mandarin Chinese', region: '', presentation: 'Masculine' },
+  { id: 'yaz', name: 'Yaz', language: 'Turkish', region: '', presentation: 'Feminine' },
+  { id: 'orkun', name: 'Orkun', language: 'Turkish', region: '', presentation: 'Masculine' },
 ];
+
+/** "Gleam · North American, feminine" — one line for a voice picker. */
+export function voiceLabel(voice: LiveVoiceInfo): string {
+  const detail = [voice.region, voice.presentation.toLowerCase()].filter((part) => part !== '').join(', ');
+  return detail === '' ? voice.name : `${voice.name} · ${detail}`;
+}
+
+/** Voices grouped by language, in the order each language first appears. */
+export function groupVoicesByLanguage(
+  voices: readonly LiveVoiceInfo[],
+): { language: string; voices: LiveVoiceInfo[] }[] {
+  const groups = new Map<string, LiveVoiceInfo[]>();
+  for (const voice of voices) {
+    const list = groups.get(voice.language);
+    if (list) list.push(voice);
+    else groups.set(voice.language, [voice]);
+  }
+  return [...groups].map(([language, list]) => ({ language, voices: list }));
+}
+
+/** The voices GPT-Live documents, by API name, with what each sounds like. */
+export const LIVE_VOICE_OPTIONS: readonly { id: string; label: string }[] = LIVE_VOICE_TABLE.map((voice) => ({
+  id: voice.id,
+  label: voiceLabel(voice),
+}));
 
 /** The voices by API name. */
 export const LIVE_VOICES: readonly string[] = LIVE_VOICE_OPTIONS.map((voice) => voice.id);
@@ -6061,7 +6147,9 @@ export type Capability =
   | 'record_system_audio'
   | 'record_microphone'
   | 'record_screen'
-  | 'mirror_session';
+  | 'mirror_session'
+  /** GPT-Live sees a shared video track (Practice only, with an own OpenAI key). */
+  | 'live_video';
 
 export type AuthorizationSource =
   | 'practice'
@@ -6097,6 +6185,8 @@ export interface SessionPermissions {
   record_microphone_authorized: boolean;
   record_screen_authorized: boolean;
   mirror_session_authorized: boolean;
+  /** Set by the backend: Practice only in the Community Edition. */
+  live_video_authorized: boolean;
 }
 
 export interface InterviewAuthorization {
@@ -6244,6 +6334,7 @@ export const NO_PERMISSIONS: SessionPermissions = {
   record_microphone_authorized: false,
   record_screen_authorized: false,
   mirror_session_authorized: false,
+  live_video_authorized: false,
 };
 
 /** What each mode is for, in one sentence. */
@@ -6283,6 +6374,7 @@ export const CAPABILITY_COPY: Record<Capability, string> = {
   record_microphone: 'Record your own microphone.',
   record_screen: 'Keep a stored copy of the screen.',
   mirror_session: "Show this session's transcript and answers on a paired phone.",
+  live_video: 'Let GPT-Live see what you share in Practice: your camera, a window, a screen or the whiteboard.',
 };
 
 /**

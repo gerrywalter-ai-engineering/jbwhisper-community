@@ -23,10 +23,12 @@ use sb_interviewer_lib::live::LiveSession;
 
 fn spec() -> SessionSpec {
     SessionSpec {
-        model: "gpt-live-1".into(),
+        model: sb_interviewer_lib::config::LIVE_MODEL.into(),
         instructions: "Answer as the candidate.".into(),
         voice: "marin".into(),
         delegation: Delegation::Client,
+        speech_eagerness: Some(sb_interviewer_lib::config::SpeechEagerness::High),
+        ..SessionSpec::default()
     }
 }
 
@@ -100,7 +102,9 @@ async fn a_session_starts_streams_both_ways_answers_a_delegation_and_closes_grac
         // The first message must be session.start, fully nested.
         let start = next_json(&mut socket).await;
         assert_eq!(start["type"], "session.start");
-        assert_eq!(start["session"]["model"], "gpt-live-1");
+        assert_eq!(start["session"]["model"], sb_interviewer_lib::config::LIVE_MODEL);
+        assert_eq!(start["session"]["speech_eagerness"], "high");
+        assert!(start["session"].get("store").is_none(), "nothing is stored at OpenAI");
         assert_eq!(start["session"]["audio"]["format"]["rate"], 24_000);
         assert_eq!(start["session"]["delegation"]["type"], "client");
         reply(
@@ -265,5 +269,199 @@ async fn closing_without_confirmation_reports_unsettled_usage() {
         !session.close().await,
         "no session.closed means usage is unconfirmed"
     );
+    server.await.unwrap();
+}
+
+// ---------------------------------------------------------------------------
+// WebRTC: the create request and the sideband (spec 01)
+// ---------------------------------------------------------------------------
+
+/// A one-request HTTP stand-in: records the request line, the bearer token
+/// and the JSON body, and answers with `status` and `body`.
+async fn http_once(
+    status: u16,
+    body: Value,
+) -> (String, tokio::task::JoinHandle<(String, String, Value)>) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let base = format!("http://{}/v1", listener.local_addr().unwrap());
+    let served = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.expect("accept");
+        let mut raw = Vec::new();
+        let mut buffer = [0u8; 4096];
+        let (head, length) = loop {
+            let read = stream.read(&mut buffer).await.expect("read");
+            raw.extend_from_slice(&buffer[..read]);
+            let text = String::from_utf8_lossy(&raw).to_string();
+            if let Some(end) = text.find("\r\n\r\n") {
+                let head = text[..end].to_owned();
+                let length = head
+                    .lines()
+                    .find_map(|line| {
+                        line.to_ascii_lowercase()
+                            .strip_prefix("content-length:")
+                            .map(|value| value.trim().parse::<usize>().unwrap_or(0))
+                    })
+                    .unwrap_or(0);
+                if raw.len() >= end + 4 + length {
+                    break (head, length);
+                }
+            }
+        };
+        let end = String::from_utf8_lossy(&raw).find("\r\n\r\n").unwrap() + 4;
+        let request: Value = serde_json::from_slice(&raw[end..end + length]).expect("json body");
+        let line = head.lines().next().unwrap_or_default().to_owned();
+        let auth = head
+            .lines()
+            .find_map(|line| {
+                line.strip_prefix("authorization: ")
+                    .or_else(|| line.strip_prefix("Authorization: "))
+            })
+            .unwrap_or_default()
+            .to_owned();
+        let text = body.to_string();
+        let reply = format!(
+            "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{text}",
+            text.len()
+        );
+        stream.write_all(reply.as_bytes()).await.expect("reply");
+        (line, auth, request)
+    });
+    (base, served)
+}
+
+#[tokio::test]
+async fn a_webrtc_offer_creates_the_session_with_the_documented_body() {
+    use sb_interviewer_lib::live::media::exchange_offer;
+    use sb_interviewer_lib::live::protocol::Standby;
+
+    let (base, served) = http_once(
+        201,
+        json!({"session": {"id": "live_abc", "speech_eagerness": "high"}, "transport": {"type": "webrtc", "sdp": "v=0 answer"}}),
+    )
+    .await;
+    let spec = SessionSpec {
+        standby: Some(Standby { idle_timeout_s: 20 }),
+        ..spec()
+    };
+    let answer = exchange_offer(&base, "tok-1", &spec, "v=0 offer")
+        .await
+        .expect("answered");
+    assert_eq!(answer.session_id, "live_abc");
+    assert_eq!(answer.sdp_answer, "v=0 answer");
+
+    let (line, auth, body) = served.await.unwrap();
+    assert!(line.starts_with("POST /v1/live/sessions "), "{line}");
+    assert_eq!(auth, "Bearer tok-1");
+    assert_eq!(body["transport"]["type"], "webrtc");
+    assert_eq!(body["transport"]["sdp"], "v=0 offer");
+    assert_eq!(body["session"]["model"], sb_interviewer_lib::config::LIVE_MODEL);
+    assert_eq!(body["session"]["speech_eagerness"], "high");
+    assert_eq!(body["session"]["wake_policy"]["type"], "speech");
+    assert_eq!(body["session"]["idle_timeout_s"], 20);
+    assert!(body["session"]["audio"].get("format").is_none());
+    assert!(body.get("type").is_none(), "WebRTC never sends session.start");
+}
+
+#[tokio::test]
+async fn a_refused_offer_is_an_error_with_the_status() {
+    use sb_interviewer_lib::live::media::exchange_offer;
+    let (base, served) = http_once(401, json!({"error": {"message": "invalid key"}})).await;
+    let error = exchange_offer(&base, "tok", &spec(), "v=0")
+        .await
+        .expect_err("refused");
+    assert!(error.to_string().contains("401"), "{error}");
+    served.await.unwrap();
+}
+
+#[tokio::test]
+async fn the_sideband_attaches_without_session_start_and_audio_goes_to_the_window() {
+    use std::sync::{Arc, Mutex};
+
+    let (base, accept) = serve_once().await;
+    let server = tokio::spawn(async move {
+        let (path, auth, mut socket) = accept.await.unwrap();
+        assert_eq!(path, "/v1/live/sessions/live_42/attach");
+        assert_eq!(auth, "Bearer tok-side");
+        // Reflected audio (both directions) and a transcript, as the
+        // sideband delivers them.
+        reply(&mut socket, json!({"type": "session.input_audio.append", "audio": "AAAA"})).await;
+        reply(&mut socket, json!({"type": "session.output_audio.delta", "delta": "AQACAA==", "start_ms": 0, "end_ms": 20})).await;
+        reply(&mut socket, json!({"type": "session.output_transcript.delta", "delta": "Hello", "start_ms": 10, "end_ms": 30})).await;
+        reply(&mut socket, json!({"type": "session.paused"})).await;
+        // The first thing the client sends is a command, never session.start.
+        let first = next_json(&mut socket).await;
+        assert_eq!(first["type"], "session.thinking.append");
+        assert!(first["delegation_id"].is_null());
+        let close = next_json(&mut socket).await;
+        assert_eq!(close["type"], "session.close");
+        reply(&mut socket, json!({"type": "session.closed", "usage": {"seconds": 1, "paused_seconds": 4}})).await;
+        let _ = socket.close(None).await;
+    });
+
+    let uplinked: Arc<Mutex<Vec<u8>>> = Arc::default();
+    let sink = Arc::clone(&uplinked);
+    let (session, mut events) = LiveSession::attach(
+        &base,
+        "tok-side",
+        "live_42",
+        None,
+        Arc::new(move |pcm: &[u8]| sink.lock().unwrap().extend_from_slice(pcm)),
+    )
+    .await
+    .expect("attached");
+    assert_eq!(session.session_id(), Some("live_42"));
+    assert_eq!(session.transport(), sb_interviewer_lib::config::LiveTransport::WebRtc);
+
+    // Audio up goes to the window's bridge, not the socket.
+    session.send_audio(&[1, 0, 2, 0]).expect("audio");
+    assert_eq!(*uplinked.lock().unwrap(), vec![1, 0, 2, 0]);
+
+    // Reflected audio is dropped; the transcript arrives with its timing.
+    match next_event(&mut events).await {
+        LiveEvent::OutputTranscript { delta, start_ms, end_ms } => {
+            assert_eq!(delta, "Hello");
+            assert_eq!((start_ms, end_ms), (Some(10), Some(30)));
+        }
+        other => panic!("reflected audio must not reach the engine: {other:?}"),
+    }
+    assert_eq!(next_event(&mut events).await, LiveEvent::Paused);
+
+    // The window's output tap arrives through the injector, as output audio.
+    let inject = session.injector().expect("a WebRTC session has an injector");
+    inject.send(LiveEvent::OutputAudio(vec![9, 0])).unwrap();
+    assert_eq!(next_event(&mut events).await, LiveEvent::OutputAudio(vec![9, 0]));
+
+    // Appends from outside the owning task (video start/stop) use the sideband.
+    session
+        .appender()
+        .append(AppendKind::Thinking, "The candidate started sharing a window.")
+        .expect("appended");
+    assert!(session.close().await, "session.closed settles usage");
+    server.await.expect("server assertions");
+}
+
+#[tokio::test]
+async fn a_websocket_session_keeps_its_audio_on_the_socket_and_has_no_injector() {
+    let (base, accept) = serve_once().await;
+    let server = tokio::spawn(async move {
+        let (_, _, mut socket) = accept.await.unwrap();
+        let _ = next_json(&mut socket).await;
+        reply(
+            &mut socket,
+            json!({"type": "session.started", "session": {"id": "s", "speech_eagerness": "high"}}),
+        )
+        .await;
+        let audio = next_json(&mut socket).await;
+        assert_eq!(audio["type"], "session.input_audio.append");
+    });
+    let (session, _events) = LiveSession::connect(&base, "sk", &spec()).await.expect("started");
+    assert!(session.injector().is_none());
+    assert_eq!(
+        session.speech_eagerness(),
+        Some(sb_interviewer_lib::config::SpeechEagerness::High),
+        "the applied reply timing is read back from session.started"
+    );
+    session.send_audio(&[0, 0]).expect("queued");
     server.await.unwrap();
 }

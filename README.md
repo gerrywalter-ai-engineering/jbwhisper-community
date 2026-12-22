@@ -17,7 +17,8 @@ OpenAI or OpenRouter on **your own API key**: no account, no subscription.
 | Feature | Community | Pro (Essentials on JobBlynt) |
 | --- | :---: | :---: |
 | Interview Practice: you answer on the microphone, the answer is written on screen | ✅ | ✅ |
-| Interview Practice: Agent 02 answers out loud (GPT-Live) | ✅ your OpenAI key | ✅ |
+| Interview Practice: Agent 02 answers out loud (GPT-Live 1.2) | ✅ your OpenAI key | ✅ |
+| Practice video: show Agent 02 your camera, a window, your screen or the whiteboard | ✅ your OpenAI key | ✅ |
 | Agent 02 with live avatar: **your own face**, trained from a 1-minute video | ✅ on **your own free Kaggle GPU** | ✅ incl. own cloud GPU |
 | Your own OpenAI / OpenRouter key | ✅ required | optional (AI included) |
 | Answer voice | Neutral | ✅ all voices (My Voice, Executive, Technical) |
@@ -60,6 +61,32 @@ Windows 10/11 x64 only. WebView2 is installed by the setup if missing.
    - **Agent 02 answers:** Agent 02 answers each question out loud.
    - **Agent 02 answers with live avatar:** unlocked once your avatar
      is set up (below).
+
+### GPT-Live 1.2 and video (with your own OpenAI key)
+
+Agent 02 runs on OpenAI's `gpt-live-1.2`. Sessions use WebRTC: the app window
+carries audio and video, while the Rust core creates the session at
+`https://api.openai.com/v1/live/sessions` and controls it over the sideband
+`wss://api.openai.com/v1/live/sessions/{id}/attach`, both with **your own
+OpenAI key** from Windows Credential Manager. The key never reaches the app
+window. If WebRTC fails, the session falls back to the WebSocket by itself
+(audio only).
+
+**Show and ask in Practice:** while Practice runs with Agent 02 answering, the
+**Let GPT-Live see** card on the Live tab shares your camera, a window, your
+screen or JBWhisper's whiteboard, so you can ask about a document, code or a
+slide. The ticker shows "GPT-Live sees: …" whenever frames are sent, and one
+click stops it. Without an OpenAI key the card says *Add your own OpenAI key to
+use video*.
+
+- Cost: OpenAI bills your key directly, video $0.07/min, audio $0.05/min
+  ([OpenAI pricing](https://developers.openai.com/api/docs/pricing)).
+- Video exists only in Practice. Training and the Live interview modes are Pro.
+- Nothing is stored at OpenAI by JBWhisper: sessions are created without `store`.
+- GPT-Live may miss quick movements or misread small text; it is told to say so
+  instead of guessing.
+
+Details: [`docs/GPT_LIVE.md`](docs/GPT_LIVE.md).
 
 ### Your live avatar on your own Kaggle GPU (optional)
 

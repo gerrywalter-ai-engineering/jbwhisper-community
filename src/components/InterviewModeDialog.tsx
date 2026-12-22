@@ -83,6 +83,9 @@ const FIELD: Record<Capability, keyof SessionPermissions> = {
   record_microphone: 'record_microphone_authorized',
   record_screen: 'record_screen_authorized',
   mirror_session: 'mirror_session_authorized',
+  // Never offered here: in the Community Edition video comes from Practice
+  // itself, and the backend clears the bit for every other mode.
+  live_video: 'live_video_authorized',
 };
 
 /**

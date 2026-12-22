@@ -2021,3 +2021,33 @@ html[data-window='answer'] body {
 .diagram-steps li + li {
   margin-top: 3px;
 }
+
+/* "GPT-Live sees: …" in the ticker (spec 02, rule 2). */
+.live-sees {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+}
+
+.live-sees__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--ov-pill);
+  background: rgb(47 158 107 / 18%);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.live-sees__stop {
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--ov-pill);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

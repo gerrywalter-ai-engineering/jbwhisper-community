@@ -47,7 +47,9 @@ describe('when the window leaves', () => {
     // Not `busy`, which is a start that was requested, and not `partial`,
     // which is a start that got halfway. Either would minimise the one screen
     // that can explain a failure.
-    expect(main).toContain('useStepAside(session.running)');
+    // The whiteboard (GPT-Live 1.2) is drawn in this window, so it stays while
+    // Practice's whiteboard is chosen or shared.
+    expect(main).toContain('useStepAside(session.running && !keepForWhiteboard)');
   });
 
   it('goes once per interview rather than once per render', () => {

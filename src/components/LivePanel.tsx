@@ -15,6 +15,7 @@ import { listen } from '@tauri-apps/api/event';
 import { ContinueTrainingDialog } from './ContinueTrainingDialog';
 import { Hint } from './Hint';
 import { LiveSwitches } from './LiveSwitches';
+import { LiveTimingSettings, VoiceSelect, useLiveVoices } from './LiveVoiceSettings';
 import { avatarApi } from '../lib/avatar';
 import { useInterview } from '../lib/useInterview';
 import {
@@ -31,7 +32,6 @@ import {
   DUPLEX_CANDIDATES,
   LIVE_SETUPS,
   INTERVIEW_ROLES,
-  LIVE_VOICE_OPTIONS,
   answerEngineHint,
   agentFeedLabel,
   audioSourceLabel,
@@ -831,6 +831,7 @@ function agentRouting(live: LiveConfig, agentTwo: boolean): string {
  */
 export function LiveAgentsPanel({ config, onConfigChanged, onError }: PanelProps): JSX.Element {
   const live = config?.live ?? null;
+  const voices = useLiveVoices();
   const [devices, setDevices] = useState<DeviceCatalogue | null>(null);
   const [role, setRole] = useState(live?.interview_role ?? '');
   const liveRole = live?.interview_role;
@@ -928,6 +929,7 @@ export function LiveAgentsPanel({ config, onConfigChanged, onError }: PanelProps
             <td>
               <VoiceSelect
                 value={live.interviewer_voice}
+                voices={voices}
                 disabled={false}
                 onChange={(voice) => saveLive({ interviewer_voice: voice })}
               />
@@ -957,6 +959,7 @@ export function LiveAgentsPanel({ config, onConfigChanged, onError }: PanelProps
             <td>
               <VoiceSelect
                 value={live.answerer_voice}
+                voices={voices}
                 disabled={false}
                 onChange={(voice) => saveLive({ answerer_voice: voice })}
               />
@@ -998,6 +1001,8 @@ export function LiveAgentsPanel({ config, onConfigChanged, onError }: PanelProps
           headphones.
         </p>
       ) : null}
+
+      <LiveTimingSettings live={live} onSave={saveLive} />
     </div>
   );
 }
@@ -1035,26 +1040,6 @@ function FeedChoice({
         );
       })}
     </div>
-  );
-}
-
-function VoiceSelect({
-  value,
-  disabled,
-  onChange,
-}: {
-  value: string;
-  disabled: boolean;
-  onChange: (voice: string) => void;
-}): JSX.Element {
-  return (
-    <select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-      {LIVE_VOICE_OPTIONS.map((voice) => (
-        <option key={voice.id} value={voice.id}>
-          {voice.label}
-        </option>
-      ))}
-    </select>
   );
 }
 

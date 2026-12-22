@@ -368,6 +368,9 @@ impl AppState {
     ) {
         *self.compliance_session.write().await = authorization;
         self.bridge.refresh_gate(app).await;
+        // Video the new authorisation does not cover stops at once (a mode
+        // change to Restricted Live, a session ended).
+        crate::live::media::revoke_unallowed(app).await;
     }
 
     /// The Keycloak subject of whoever is signed in.
