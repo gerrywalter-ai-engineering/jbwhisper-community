@@ -1,7 +1,9 @@
 # GPT-Live answer engine
 
-GPT-Live (`gpt-live-1`) is OpenAI's full-duplex voice model: it listens and speaks at the
-same time over `wss://api.openai.com/v1/live/sessions`. This application offers it as a
+GPT-Live (`gpt-live-1.2`, named only in `config.rs::LIVE_MODEL`) is OpenAI's full-duplex
+voice model: it listens, speaks and (over WebRTC) watches at the same time. Sessions travel
+over WebRTC with a Rust sideband, or over the WebSocket `wss://api.openai.com/v1/live/sessions`
+(see *Transport* below). This application offers it as a
 **selectable alternative** answer path. The classic pipeline is the default and is unchanged.
 
 ## Choosing it
@@ -108,9 +110,66 @@ Spec: `enhancements/live-workspace/spec.md`. Summary of what applies to GPT-Live
 - **Record.** Everything goes to the interview repository (`session/repo.rs`) before it is shown:
   one session log per interview, replayable, restored after a crash.
 
+## Transport: WebRTC with a sideband, WebSocket as fallback (1.2)
+
+Code: `live/media.rs`. Official sources: the GPT-Live WebRTC guide
+(<https://developers.openai.com/api/docs/guides/voice-webrtc?api=live>) and the server-side
+controls guide (<https://developers.openai.com/api/docs/guides/voice-server-controls?api=live>).
+
+- `[live] transport = "webrtc"` (default) or `"websocket"`. `media::connect(role, spec)` is the
+  only way the engine opens a session; it returns the same `LiveSession` + event stream for both.
+- WebRTC flow per role: Rust emits `live-media-open`; the main window builds the peer connection
+  (audio track fed from `live-pcm-in`, a send-only video transceiver, the `oai-events` channel)
+  and calls `live_webrtc_offer`; Rust POSTs `{session, transport:{type:"webrtc", sdp}}` straight
+  to `https://api.openai.com/v1/live/sessions` with **your own OpenAI key** and returns the
+  answer; then Rust attaches the sideband `wss://api.openai.com/v1/live/sessions/{id}/attach`
+  (no `session.start`). The Community Edition has no gateway. The key is read from Windows
+  Credential Manager in Rust and never reaches the window: the window only hands over SDP and
+  gets SDP back. All commands and events run on the sideband through the unchanged
+  `protocol.rs` parser.
+- Audio: the engine's uplink goes to the window as 20 ms `live-pcm-in` chunks. The agent's voice
+  comes back from the window's tap (`live_output_pcm`) and enters the event stream as
+  `OutputAudio`, so avatar and playback work as on the WebSocket. The sideband's reflected audio
+  is dropped (one source, never played twice).
+- Fallback: no offer within 12 s, a refused create, a failed attach, or `live_media_state failed`
+  → that role runs on the WebSocket until the next start (logged, `fellBack` in telemetry).
+- Standby: the avatar's spare session is created with `wake_policy {type:"speech"}` and
+  `idle_timeout_s = standby_idle_s` (5–60, default 20). WebRTC only. `session.paused` /
+  `session.resumed` are decoded.
+- Telemetry `sessions[]`: per role transport, session id, the `speech_eagerness` the server
+  reported, video source and video seconds.
+
+## Video in Practice, with your own OpenAI key (1.2)
+
+In Practice, Agent 02 can see what you show it ("show and ask"): your camera, a window, your
+screen, or JBWhisper's whiteboard. Pick the source in the **Let GPT-Live see** card on the Live
+tab while Practice runs with GPT-Live answering.
+
+- Video needs **your own OpenAI key** (Keys tab). Without one the card says "Add your own OpenAI
+  key to use video". OpenAI bills the key directly; the card shows the cost hint "video
+  $0.07/min, audio $0.05/min (OpenAI pricing)" with a link to
+  <https://developers.openai.com/api/docs/pricing>.
+- `live_video_state(role, source, active)` decides in Rust before any frame is sent
+  (`edition::live_video` + `media::video_decision`): Practice only, own key only, never the
+  avatar's spare session; window and screen also need `[privacy] allow_screen_capture` (on by default).
+  Training and the live interview modes are JBWhisper Pro and never get video here.
+- Start/stop go to GPT-Live as `session.thinking.append` over the sideband. While a role may see
+  video its instructions gain the video policy (describe only what is visible, no emotions, no
+  faces, "can't read it clearly" instead of guessing, never claim a step is done: OpenAI's own
+  stated limits). The ticker shows "GPT-Live sees: …" whenever frames are sent.
+- Nothing is stored at OpenAI: sessions are created without `store`.
+
+## Voices and reply timing (1.2)
+
+`live_voices` lists OpenAI's voice table, grouped by language in the picker. `speech_eagerness`
+(`low` | `medium` | `high`, fixed at session start) is set per role; the Practice answerer uses
+`answerer_eagerness` (default `high`).
+
 ## Configuration (`[live]` in config.toml)
 
-`answer_engine`, `model`, `voice`, `delegation`, `backend_model`, `answer_settle_ms`
+`answer_engine`, `model`, `interviewer_model`, `answerer_model` (empty = `model`),
+`interviewer_eagerness` (`low`, Training: Pro), `answerer_eagerness` (`high`), `drill_eagerness`
+(`high`, not read yet), `transport`, `standby_idle_s`, `voice`, `delegation`, `backend_model`, `answer_settle_ms`
 (output quiet time that closes an answer), `max_delegation_excerpts`, `interviewer_voice`,
 `interview_role`, `interviewer_output_device`, `play_candidate`, `answerer_voice`,
 `answerer_output_device`, `opening_line`, `agent01_feeds`, `agent02_feeds`,
@@ -121,6 +180,11 @@ GPT-Live agents; the interview answerer uses Agent 02's voice.
 ## Code
 
 `src-tauri/src/live/`: `protocol` (wire format), `turns` (two transcripts → answers),
-`session` (WebSocket), `engine` (interview + duplex), `playback` (cpal output).
+`session` (WebSocket and sideband), `media` (WebRTC bridge, video checks), `voices`,
+`engine` (interview + duplex), `playback` (cpal output). Renderer: `src/live/media/`
+(peer connection, PCM bridge, video sources), `LiveVideoBar.tsx`, `Whiteboard.tsx`.
+Prompts use the 1.2 template headings (`Backchannel policy`, `Interruption policy`,
+`Delegation policy`) and "Delegate to the backend" / "Do not delegate"; saved `gpt-live-1` /
+`gpt-live-1.1` move to 1.2 in settings migration 12 → 13.
 Tests: unit tests in each module and `tests/live_session.rs` against a local mock server.
 The real-endpoint smoke test is manual.

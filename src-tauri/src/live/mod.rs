@@ -35,11 +35,13 @@ pub mod engine;
 pub mod floor;
 pub mod ground;
 pub mod inject;
+pub mod media;
 pub mod playback;
 pub mod prethink;
 pub mod protocol;
 pub mod session;
 pub mod turns;
+pub mod voices;
 
 pub use engine::{
     DuplexCandidate, JobBrief, LiveManager, LiveMode, LiveStatus, LiveTelemetry, Opening,

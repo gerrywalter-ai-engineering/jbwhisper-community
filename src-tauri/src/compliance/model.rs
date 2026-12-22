@@ -101,6 +101,11 @@ pub enum Capability {
     /// this asks whether what is already on screen may also appear on a second
     /// device. A session can reasonably authorise one and not the other.
     MirrorSession,
+    /// GPT-Live sees a live video track (camera, window, screen or the
+    /// whiteboard) over WebRTC. In the Community Edition only Practice grants
+    /// it, and only with the person's own OpenAI key (see `edition.rs`);
+    /// real interviews never.
+    LiveVideo,
 }
 
 impl Capability {
@@ -116,6 +121,7 @@ impl Capability {
         Self::RecordMicrophone,
         Self::RecordScreen,
         Self::MirrorSession,
+        Self::LiveVideo,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -131,6 +137,7 @@ impl Capability {
             Self::RecordMicrophone => "record_microphone",
             Self::RecordScreen => "record_screen",
             Self::MirrorSession => "mirror_session",
+            Self::LiveVideo => "live_video",
         }
     }
 
@@ -151,6 +158,7 @@ impl Capability {
             Self::RecordMicrophone => "Record the candidate's own microphone.",
             Self::RecordScreen => "Keep a stored copy of the screen.",
             Self::MirrorSession => "Show this session's transcript and answers on a paired phone.",
+            Self::LiveVideo => "Let GPT-Live see what you share: a window, a screen region or the whiteboard.",
         }
     }
 
@@ -205,6 +213,9 @@ pub struct SessionPermissions {
     /// design: a session authorised before the mirror existed does not silently
     /// acquire it on upgrade.
     pub mirror_session_authorized: bool,
+    /// Whether GPT-Live may see a shared video track. False by default like
+    /// every other bit: a session authorised before video existed has none.
+    pub live_video_authorized: bool,
 }
 
 impl SessionPermissions {
@@ -222,6 +233,7 @@ impl SessionPermissions {
             record_microphone_authorized: false,
             record_screen_authorized: false,
             mirror_session_authorized: false,
+            live_video_authorized: false,
         }
     }
 
@@ -245,6 +257,9 @@ impl SessionPermissions {
             // withholds the second screen for it would be drawing a line
             // nothing rests on.
             mirror_session_authorized: true,
+            // Practice: the person shows their own content to their own
+            // answerer; nobody else is in the picture.
+            live_video_authorized: true,
             ..Self::none()
         }
     }
@@ -274,6 +289,7 @@ impl SessionPermissions {
             Capability::RecordMicrophone => self.record_microphone_authorized,
             Capability::RecordScreen => self.record_screen_authorized,
             Capability::MirrorSession => self.mirror_session_authorized,
+            Capability::LiveVideo => self.live_video_authorized,
         }
     }
 
@@ -292,6 +308,7 @@ impl SessionPermissions {
             Capability::RecordMicrophone => self.record_microphone_authorized = allowed,
             Capability::RecordScreen => self.record_screen_authorized = allowed,
             Capability::MirrorSession => self.mirror_session_authorized = allowed,
+            Capability::LiveVideo => self.live_video_authorized = allowed,
         }
     }
 

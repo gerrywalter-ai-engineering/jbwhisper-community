@@ -527,6 +527,13 @@ pub async fn set_live_settings(
         .await
 }
 
+/// The GPT-Live voices for the voice pickers (OpenAI's table), grouped by
+/// language in the renderer.
+#[tauri::command]
+pub fn live_voices() -> Vec<crate::live::voices::LiveVoice> {
+    crate::live::voices::LIVE_VOICES.to_vec()
+}
+
 #[tauri::command]
 pub async fn live_telemetry(state: State<'_, AppState>) -> Result<crate::live::LiveTelemetry> {
     let config = state.config().await;
@@ -5123,6 +5130,8 @@ pub async fn open_jobblynt(target: String) -> Result<()> {
         "kaggle-phone" => "https://www.kaggle.com/settings#phone",
         "kaggle-token" => "https://www.kaggle.com/settings#api",
         "camera-app" => "microsoft.windows.camera:",
+        // The video cost hint (GPT-Live 1.2 on the person's own key).
+        "openai-pricing" => crate::edition::OPENAI_PRICING_URL,
         "account" => "https://jobblynt.com/jobblynt/?route=account",
         "docs" => "https://jobblynt.com/jobblynt/jbwhisper/docs/",
         _ => return Err(AppError::validation("unknown page")),

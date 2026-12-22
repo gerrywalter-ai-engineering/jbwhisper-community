@@ -16,6 +16,7 @@ import type {
   DuplexCandidate,
   LiveConfig,
   LiveTelemetry,
+  LiveVoiceInfo,
   ArchivedInterview,
   BenchmarkReport,
   AppConfig,
@@ -316,7 +317,7 @@ export const api = {
   openInstallPage: (provider: Provider) => call<void>('open_install_page', { provider }),
   entitlementsStatus: () => call<EntitlementsStatus>('entitlements_status'),
   entitlementsRefresh: () => call<EntitlementsStatus>('entitlements_refresh'),
-  openJobblynt: (target: 'plans' | 'pro' | 'account' | 'docs' | 'kaggle-signup' | 'kaggle-phone' | 'kaggle-token' | 'camera-app') => call<void>('open_jobblynt', { target }),
+  openJobblynt: (target: 'plans' | 'pro' | 'account' | 'docs' | 'kaggle-signup' | 'kaggle-phone' | 'kaggle-token' | 'camera-app' | 'openai-pricing') => call<void>('open_jobblynt', { target }),
   /** Point one role at a provider and model. Refused when not entitled. */
   setRoleRoute: (role: ModelRole, provider: Provider, model: string) =>
     call<AppConfig>('set_role_route', { role, provider, model }),
@@ -437,6 +438,8 @@ export const api = {
   /** Training: a GPT-Live interviewer, answered by GPT-Live or by you. */
   startLiveDuplex: (candidate: DuplexCandidate, resume?: boolean) =>
     call<void>('start_live_duplex', { candidate, resume: resume ?? null }),
+  /** OpenAI's voice table, for the voice pickers. */
+  liveVoices: () => call<LiveVoiceInfo[]>('live_voices'),
   /** The last training, to continue or not. `null` when there is none. */
   previousTraining: () => call<PreviousTraining | null>('previous_training'),
   stopLiveDuplex: () => call<void>('stop_live_duplex'),

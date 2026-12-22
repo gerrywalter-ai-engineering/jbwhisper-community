@@ -848,8 +848,30 @@ impl AgentFeed {
 pub struct LiveConfig {
     /// Who writes into the answer box. `classic` unless somebody chooses.
     pub answer_engine: AnswerEngineKind,
-    /// The Live model, e.g. `gpt-live-1`.
+    /// The Live model, [`LIVE_MODEL`] by default.
     pub model: String,
+    /// Agent 01's model. Empty uses `model`; a role can be pinned to another
+    /// Live model to compare them without moving every session at once.
+    pub interviewer_model: String,
+    /// The answering side's model (Agent 02, the interview answerer and the
+    /// avatar's spare). Empty uses `model`.
+    pub answerer_model: String,
+    /// How readily Agent 01 starts a reply during a pause. `low` lets the
+    /// candidate think before the interviewer jumps in, like a calm human one.
+    pub interviewer_eagerness: SpeechEagerness,
+    /// How readily the answering side replies: `high`, because its whole point
+    /// is the first words while the question is still ending.
+    pub answerer_eagerness: SpeechEagerness,
+    /// Short drill exchanges. Not read by a GPT-Live session yet (drills run on
+    /// the classic path); kept here so the setting exists where the others are.
+    pub drill_eagerness: SpeechEagerness,
+    /// How GPT-Live sessions travel: WebRTC (media in the window, control over
+    /// a sideband socket) or the WebSocket that carries everything. WebRTC
+    /// falls back to the WebSocket by itself when the window cannot carry it.
+    pub transport: LiveTransport,
+    /// Standby (WebRTC only): the spare and the interview answerer go back to
+    /// standby after this many seconds without a transcript, 5-60.
+    pub standby_idle_s: u8,
     /// Superseded by `answerer_voice`: the interview answerer is Agent 02 and
     /// speaks with its voice. Kept so older configuration files still load.
     pub voice: String,
@@ -1058,13 +1080,99 @@ impl LiveConfig {
     pub fn evidence_min_score(&self) -> f64 {
         f64::from(self.evidence_min_percent) / 100.0
     }
+
+    /// Agent 01's Live model.
+    pub fn interviewer_model(&self) -> &str {
+        non_empty_or(&self.interviewer_model, &self.model)
+    }
+
+    /// The answering side's Live model.
+    pub fn answerer_model(&self) -> &str {
+        non_empty_or(&self.answerer_model, &self.model)
+    }
+}
+
+fn non_empty_or<'a>(value: &'a str, fallback: &'a str) -> &'a str {
+    if value.trim().is_empty() {
+        fallback.trim()
+    } else {
+        value.trim()
+    }
+}
+
+/// The GPT-Live model this build is written for. The one place it is named.
+pub const LIVE_MODEL: &str = "gpt-live-1.2";
+
+/// Earlier GPT-Live models a saved configuration may still name. They are
+/// moved to [`LIVE_MODEL`] by the settings migration: the prompts are written
+/// for 1.2 (no `<|SpawnThinking|>`), so an old model would misread them.
+pub const RETIRED_LIVE_MODELS: &[&str] = &["gpt-live-1", "gpt-live-1.1"];
+
+/// How readily GPT-Live starts a reply during a pause (`speech_eagerness`).
+/// Fixed at session start; changing it needs a new session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SpeechEagerness {
+    Low,
+    #[default]
+    Medium,
+    High,
+}
+
+impl SpeechEagerness {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+        }
+    }
+
+    /// Tolerant reading of the value a server echoes back.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "low" => Some(Self::Low),
+            "medium" => Some(Self::Medium),
+            "high" => Some(Self::High),
+            _ => None,
+        }
+    }
+}
+
+/// How a GPT-Live session travels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum LiveTransport {
+    /// Media in the window's `RTCPeerConnection`, control over a sideband
+    /// WebSocket. Needed for video and standby.
+    #[default]
+    WebRtc,
+    /// Everything on one WebSocket: audio as base64 PCM. Audio only. The
+    /// fallback, and what the mock-server tests speak.
+    WebSocket,
+}
+
+impl LiveTransport {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::WebRtc => "webrtc",
+            Self::WebSocket => "websocket",
+        }
+    }
 }
 
 impl Default for LiveConfig {
     fn default() -> Self {
         Self {
             answer_engine: AnswerEngineKind::Classic,
-            model: "gpt-live-1".into(),
+            model: LIVE_MODEL.into(),
+            interviewer_model: String::new(),
+            answerer_model: String::new(),
+            interviewer_eagerness: SpeechEagerness::Low,
+            answerer_eagerness: SpeechEagerness::High,
+            drill_eagerness: SpeechEagerness::High,
+            transport: LiveTransport::WebRtc,
+            standby_idle_s: 20,
             voice: "marin".into(),
             delegation: LiveDelegation::Client,
             backend_model: "gpt-5.6-luna".into(),
@@ -1133,6 +1241,12 @@ impl LiveConfig {
         if self.max_delegation_excerpts == 0 || self.max_delegation_excerpts > 16 {
             return Err(AppError::validation(
                 "live.max_delegation_excerpts must be between 1 and 16",
+            ));
+        }
+        // OpenAI's documented range for `idle_timeout_s`.
+        if !(5..=60).contains(&self.standby_idle_s) {
+            return Err(AppError::validation(
+                "live.standby_idle_s must be between 5 and 60",
             ));
         }
         Ok(())

@@ -82,6 +82,9 @@ pub fn clamp_permissions(
             record_system_audio_authorized: false,
             record_microphone_authorized: false,
             record_screen_authorized: false,
+            // GPT-Live never sees video in a real interview here (Community
+            // Edition: video is Practice only), whatever the request sent.
+            live_video_authorized: false,
             ..requested
         },
         InterviewMode::RestrictedLive => SessionPermissions {
@@ -90,6 +93,7 @@ pub fn clamp_permissions(
             record_system_audio_authorized: false,
             record_microphone_authorized: false,
             record_screen_authorized: false,
+            live_video_authorized: false,
             ..requested
         },
     };

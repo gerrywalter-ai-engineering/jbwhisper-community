@@ -31,6 +31,9 @@ import { TrainingWorkspace } from '../components/TrainingWorkspace';
 import { Transport } from '../components/Transport';
 import { TranscriptionPanel } from '../components/TranscriptionPanel';
 import { VaultPanel } from '../components/VaultPanel';
+import { PracticeVideo } from '../components/LiveVideoBar';
+import { t } from '../lib/i18n';
+import { useLiveMedia, useLiveMediaHost } from '../live/media/useLiveMedia';
 import { api, describeError } from '../lib/ipc';
 import { useAsync } from '../lib/useAsync';
 import { useAuth } from '../lib/useAuth';
@@ -175,9 +178,18 @@ export function MainWindow(): JSX.Element {
   useEffect(() => {
     if (COMMUNITY && finished) dismissFinished();
   }, [finished, dismissFinished]);
+  // The GPT-Live WebRTC media layer lives in this window only (one peer
+  // connection per session; the overlays only show what is shared).
+  useLiveMediaHost();
+  const media = useLiveMedia();
+  // The whiteboard is drawn in this window, so it stays up while Practice's
+  // whiteboard is chosen or shared.
+  const keepForWhiteboard =
+    media.agent02.pending === 'canvas' ||
+    (media.agent02.video.source === 'canvas' && media.agent02.video.phase === 'live');
   // Every stage up, rather than a start that was merely requested: a start that
   // failed halfway must leave the window where somebody can see why.
-  const dissolving = useStepAside(session.running);
+  const dissolving = useStepAside(session.running && !keepForWhiteboard);
   // Owned here for the same reason as the session: the transport strip has to
   // show that training is running, and a strip above the tabs cannot read state
   // that lives inside a panel behind one.
@@ -480,6 +492,11 @@ export function MainWindow(): JSX.Element {
 
       <main className="app__main">
         <TabPanel id="live" active={tab}>
+        {/* GPT-Live video: Practice only, on the person's own OpenAI key. */}
+        <Card title={t('video.title')} state={config} wide>
+          <PracticeVideo />
+        </Card>
+
         <Card title="Understanding" state={config} wide>
           <ConversationPanel onError={setActionError} />
         </Card>

@@ -348,7 +348,11 @@ pub fn feature_allows(config: &AppConfig, capability: Capability) -> bool {
         // enforced where the listener is started rather than here. A feature
         // flag as well would be a second off switch for one thing, and the
         // failure mode of two is that somebody finds the wrong one.
-        | Capability::MirrorSession => true,
+        | Capability::MirrorSession
+        // Video has no feature flag: it exists only while somebody shares,
+        // and the session bit plus the per-source check in `live::media`
+        // govern it.
+        | Capability::LiveVideo => true,
     }
 }
 
@@ -373,7 +377,11 @@ pub fn privacy_allows(config: &AppConfig, capability: Capability) -> bool {
         // The mirror shows what the two overlays are already displaying on
         // this machine. It reads no new source, so no machine-level privacy
         // setting governs it; what governs it is the session authorisation.
-        | Capability::MirrorSession => true,
+        | Capability::MirrorSession
+        // Window and screen sharing are checked against
+        // `allow_screen_capture` per source in `live::media`; the camera and
+        // the whiteboard are not screen captures.
+        | Capability::LiveVideo => true,
     }
 }
 

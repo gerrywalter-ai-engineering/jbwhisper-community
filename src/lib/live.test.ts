@@ -14,6 +14,9 @@ import {
   groundingWithinTarget,
   INTERVIEW_ROLES,
   LIVE_VOICE_OPTIONS,
+  LIVE_VOICE_TABLE,
+  groupVoicesByLanguage,
+  voiceLabel,
   duplexCandidateHint,
   duplexCandidateLabel,
   duplexSpeakerLabel,
@@ -160,10 +163,39 @@ describe('voices and roles', () => {
   it('describes every voice and keeps the default first', () => {
     expect(LIVE_VOICE_OPTIONS[0]?.id).toBe('marin');
     for (const voice of LIVE_VOICE_OPTIONS) {
-      expect(voice.label.toLowerCase()).toContain(voice.id);
+      // "Compás" is `compas`: the label keeps the accent, the API name does not.
+      const plain = voice.label.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+      expect(plain).toContain(voice.id);
     }
     expect(new Set(LIVE_VOICE_OPTIONS.map((voice) => voice.id)).size).toBe(
       LIVE_VOICE_OPTIONS.length,
+    );
+  });
+
+  it('lists OpenAI\'s whole voice table plus the default, grouped by language', () => {
+    expect(LIVE_VOICE_TABLE).toHaveLength(39);
+    const groups = groupVoicesByLanguage(LIVE_VOICE_TABLE);
+    expect(groups.map((group) => group.language)).toEqual([
+      'Standard',
+      'Arabic',
+      'English',
+      'Portuguese',
+      'Spanish',
+      'German',
+      'French',
+      'Hindi',
+      'Japanese',
+      'Korean',
+      'Mandarin Chinese',
+      'Turkish',
+    ]);
+    expect(groups.find((group) => group.language === 'German')?.voices.map((voice) => voice.id)).toEqual([
+      'nuri',
+      'juni',
+      'flitz',
+    ]);
+    expect(voiceLabel(LIVE_VOICE_TABLE.find((voice) => voice.id === 'gleam')!)).toBe(
+      'Gleam · North American, feminine',
     );
   });
 

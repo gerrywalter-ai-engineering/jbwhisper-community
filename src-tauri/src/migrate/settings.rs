@@ -24,7 +24,7 @@ use crate::error::{AppError, Result};
 ///
 /// Bump it in the same commit as the step that reaches it, or a file written by
 /// the new build will be migrated by the next one.
-pub const CURRENT_VERSION: u32 = 12;
+pub const CURRENT_VERSION: u32 = 13;
 
 /// What a migration run did, for the log and the UI.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -167,6 +167,12 @@ pub fn migrate(mut document: Value) -> Result<(Value, Migration)> {
             // exists so "this build can now learn how you speak" appears in the
             // migration report rather than happening silently.
             11 => changes.extend(add_candidate_voice(&mut document)),
+            // GPT-Live 1.2: the prompts no longer carry gpt-live-1's
+            // `<|SpawnThinking|>` wording, so a session still pinned to an
+            // older Live model would misread them. Every Live model field that
+            // names a retired model moves to the current one; any other choice
+            // is kept.
+            12 => changes.extend(move_live_to_current_model(&mut document)),
             // Unreachable while the loop bound is CURRENT_VERSION, but explicit
             // so adding a version without a step fails here rather than looping.
             other => {
@@ -195,6 +201,31 @@ pub fn migrate(mut document: Value) -> Result<(Value, Migration)> {
             backup: None,
         },
     ))
+}
+
+/// Move `[live]` model fields that name a retired GPT-Live model to the
+/// current one. Exact matches only, like [`RENAMED_MODELS`].
+fn move_live_to_current_model(document: &mut Value) -> Vec<String> {
+    let Some(live) = document.get_mut("live").and_then(Value::as_table_mut) else {
+        return Vec::new();
+    };
+    let mut changes = Vec::new();
+    for field in ["model", "interviewer_model", "answerer_model"] {
+        let Some(Value::String(model)) = live.get(field) else {
+            continue;
+        };
+        if crate::config::RETIRED_LIVE_MODELS.contains(&model.trim()) {
+            changes.push(format!(
+                "live.{field}: {model} -> {}",
+                crate::config::LIVE_MODEL
+            ));
+            live.insert(
+                field.to_owned(),
+                Value::String(crate::config::LIVE_MODEL.to_owned()),
+            );
+        }
+    }
+    changes
 }
 
 /// Add the mirror bridge section, disabled and with no devices.
@@ -1123,6 +1154,31 @@ mod tests {
             .any(|change| change.contains("candidate voice profile")));
         // And the rest of the file is untouched.
         assert_eq!(migrated["vault"]["path"].as_str(), Some("C:/notes"));
+    }
+
+    #[test]
+    fn a_retired_live_model_moves_to_the_current_one_and_other_choices_stay() {
+        let (migrated, report) = migrate(document(
+            "schema_version = 12
+             [live]
+             model = 'gpt-live-1'
+             interviewer_model = 'gpt-live-1.1'
+             answerer_model = 'my-pinned-live'
+",
+        ))
+        .expect("migrated");
+
+        let live = &migrated["live"];
+        assert_eq!(live["model"].as_str(), Some(crate::config::LIVE_MODEL));
+        assert_eq!(live["interviewer_model"].as_str(), Some(crate::config::LIVE_MODEL));
+        assert_eq!(live["answerer_model"].as_str(), Some("my-pinned-live"));
+        assert_eq!(report.changes.len(), 2, "{:?}", report.changes);
+    }
+
+    #[test]
+    fn a_configuration_without_a_live_section_needs_no_live_move() {
+        let (migrated, _) = migrate(document("schema_version = 12\n")).expect("migrated");
+        assert!(migrated.get("live").is_none());
     }
 
     #[test]
